@@ -43,9 +43,9 @@
 #include "maddevb.h"		/* local definitions */
  
 //Our parameters which can be set at load time.
-int maddev_major = MADDEV_MAJOR_BLOCKDEV;
+int maddev_major = 0; //MADDEV_MAJOR_BLOCKDEV;
 module_param(maddev_major, int, S_IRUGO);
-int maddevb_major = MADDEV_MAJOR_BLOCKDEV; //maddev_major; 
+int maddevb_major = 0; //MADDEV_MAJOR_BLOCKDEV; //maddev_major; 
 //
 int maddev_minor = 0;
 module_param(maddev_minor, int, S_IRUGO);
@@ -71,6 +71,9 @@ MODULE_PARM_DESC(submit_queues, "Number of submission queues");
 int g_home_node = NUMA_NO_NODE;
 module_param_named(home_node, g_home_node, int, 0444);
 MODULE_PARM_DESC(home_node, "Home node for the device");
+
+resource_size_t maddev_storage_size = MAD_DEVICE_STORAGE_SIZE;
+u32 maddev_data_sectors = MAD_DEVICE_DATA_SECTORS;
 
 int reg_blkdev_major = 0;
 int g_gs = MAD_DEVICE_DATA_SECTORS; 
@@ -134,17 +137,17 @@ MADREGS gMadRegsRst = {0, MAD_STATUS_CACHE_INIT_MASK, 0, 0, 0, 0, 0, 0, 0, 0, 0,
 struct mad_dev_obj *mad_dev_objects; /* allocated in maddev_init_module */
 
 static struct class *mad_class = NULL;
-static char maddrvrname[] = DRIVER_NAME;
+//static char maddrvrname[] = DRIVER_NAME;
 
 //* The structures & entry points general to a pci module
-static struct pci_device_id pci_ids[] =
+static struct pci_device_id mad_pci_ids[] =
 {
 	{ PCI_DEVICE(MAD_PCI_VENDOR_ID, MAD_PCI_BLOCK_INT_DEVICE_ID), },
     { PCI_DEVICE(MAD_PCI_VENDOR_ID, MAD_PCI_BLOCK_MSI_DEVICE_ID), },
 	{ 0, } 	//{ PCI_DEVICE(0, 0) }, //doesn't work
 };
 //
-MODULE_DEVICE_TABLE(pci, pci_ids);
+MODULE_DEVICE_TABLE(pci, mad_pci_ids);
 
 //static LIST_HEAD(maddevb_list);
 struct mutex lock;
@@ -152,7 +155,7 @@ DEFINE_IDA(maddevb_indexes);
 
 //These function prototypes are needed here but are defined in maddrvrdefs.h
 int maddev_probe(struct pci_dev *pcidev, const struct pci_device_id *ids);
-void maddev_shutdown(struct pci_dev *pcidev);
+void maddev_shutdown_pcidev(struct pci_dev *pcidev);
 void maddev_remove(struct pci_dev *pcidev);
 //
 struct mad_dev_obj; // *PMADDEVOBJ;
@@ -384,7 +387,7 @@ static ssize_t maddevr_write(struct file *fp, const char __user *usrbufr,
 
     if (atomic_cmpxchg(&pmaddev->batomic, 0, 1))
 	    {
-		PWARN("maddevr_read... dev#=%d concurrent requests: rc=-EAGAIN\n",
+		PWARN("maddevr_write... dev#=%d concurrent requests: rc=-EAGAIN\n",
 			  (int)pmaddev->devnum);
 	    return -EAGAIN;
 		}
@@ -446,8 +449,8 @@ long maddevr_ioctl(struct file *fp, unsigned int cmd, unsigned long arg)
     //If the ioctl queue is not free we return
     if (pmaddev->ioctl_f != eIoReset)
         {
-        PINFO( "maddevr_ioctl returning -EAGAIN\n");
-        return -EAGAIN;
+        PINFO( "maddevr_ioctl returning -EBUSY\n");
+        return -EBUSY;
         }
 
     mutex_lock(&pmaddev->devmutex);
@@ -513,7 +516,7 @@ long maddevr_ioctl(struct file *fp, unsigned int cmd, unsigned long arg)
             PINFO("maddevr_ioctl... dev#=%d MADDEV_IOCTL_ALIGN_READ_CACHE  cache_dx=%ld\n",
                    (int)pmaddev->devnum, arg);
 
-            if ((arg < 0) || (arg > MAD_DEVICE_MAX_SECTORS-1))
+            if ((arg < 0) || (arg >= maddev_data_sectors))
                 {
                 retval = -EINVAL;
                 break;
@@ -529,7 +532,7 @@ long maddevr_ioctl(struct file *fp, unsigned int cmd, unsigned long arg)
             PINFO("maddevr_ioctl... dev#=%d MADDEV_IOCTL_ALIGN_WRITE_CACHE cache_dx=%ld\n",
                    (int)pmaddev->devnum, arg);
 
-            if ((arg < 0) || (arg > MAD_DEVICE_MAX_SECTORS-1))
+            if ((arg < 0) || (arg >= maddev_data_sectors))
                 {
 		        retval = -EINVAL;
                 break;
@@ -545,15 +548,12 @@ long maddevr_ioctl(struct file *fp, unsigned int cmd, unsigned long arg)
             PINFO("maddevr_ioctl... dev#=%d MADDEV_IOCTL_PULL_READ_CACHE\n",
                   (int)pmaddev->devnum);
             
-            devcache = (char __iomem *)((u64)pmadregs + MAD_CACHE_READ_OFFSET);
-            //possibly paged memory - copy outside of spinlock
-            memcpy_fromio(cachedata, devcache, MAD_CACHE_SIZE_BYTES);
-
             //Program the device for a transfer from the device to the read cache
             maddev_acquire_lock_disable_ints(&pmaddev->devlock, &flags1);
             iowrite32(0, &pmadregs->IntID);
             iowrite32((MAD_INT_BUFRD_INPUT_BIT|MAD_INT_STATUS_ALERT_BIT),
                        &pmadregs->IntEnable);
+            iowrite32(MAD_CONTROL_CACHE_XFER_BIT, &pmadregs->Control);
             iowrite32((MAD_CONTROL_CACHE_XFER_BIT|MAD_CONTROL_BUFRD_GO_BIT),
                        &pmadregs->Control);
             maddev_enable_ints_release_lock(&pmaddev->devlock, &flags1);
@@ -566,25 +566,31 @@ long maddevr_ioctl(struct file *fp, unsigned int cmd, unsigned long arg)
             //Sanity checks
             ASSERT((int)(ioread32(&pmadregs->Devnum) == pmaddev->devnum));
             IntId = (u32)ioread32(&pmadregs->IntID);
-            //ASSERT((int)((IntId & MAD_INT_BUFRD_INPUT_BIT) != 0));
-
-            statusreg = ioread32(&pmadregs->Status);
-            if (statusreg != 0)
+            if ((IntId & MAD_INT_BUFRD_INPUT_BIT) == 0) 
+                {retval = -EIO;}
+            else
                 {
-                memcpy_fromio(&madregs, pmadregs, MADREGS_BASE_SIZE);
-                retval = maddev_status_to_errno(pmadregs->Devnum, &madregs);
+                statusreg = ioread32(&pmadregs->Status);
+                if (statusreg != 0)
+                    {
+                    memcpy_fromio(&madregs, pmadregs, MADREGS_BASE_SIZE);
+                    retval = maddev_status_to_errno(pmadregs->Devnum, &madregs);
+                    }
                 }
 
-            maddev_reset_io_registers(pmadregs, NULL);
-            maddev_enable_ints_release_lock(&pmaddev->devlock, &flags1);
-
+            maddev_reset_io_registers(pmaddev, NULL);
+     
             if (retval == 0) //Return the current cache to the user if it's valid
                 {
-                 remains = 
-                 copy_to_user(pCacheXfer->databufr, cachedata, MAD_CACHE_SIZE_BYTES);
+                devcache = pmaddev->CacheMA;
+                //possibly paged memory - copy outside of spinlock
+                memcpy_fromio(cachedata, devcache, MAD_CACHE_SIZE_BYTES);
+                 remains = copy_to_user(pCacheXfer->databufr, cachedata, 
+                                       MAD_CACHE_SIZE_BYTES);
                  if (remains > 0)
                      {retval = -EFAULT;};
                  }
+            maddev_enable_ints_release_lock(&pmaddev->devlock, &flags1);
             break;
 
         case MADDEV_IOCTL_PUSH_WRITE_CACHE:
@@ -607,6 +613,7 @@ long maddevr_ioctl(struct file *fp, unsigned int cmd, unsigned long arg)
             iowrite32(0, &pmadregs->IntID);
             iowrite32((MAD_INT_BUFRD_OUTPUT_BIT|MAD_INT_STATUS_ALERT_BIT),
                        &pmadregs->IntEnable);
+            iowrite32(MAD_CONTROL_CACHE_XFER_BIT, &pmadregs->Control);
             iowrite32((MAD_CONTROL_CACHE_XFER_BIT|MAD_CONTROL_BUFRD_GO_BIT),
                        &pmadregs->Control);
             maddev_enable_ints_release_lock(&pmaddev->devlock, &flags1);
@@ -619,31 +626,36 @@ long maddevr_ioctl(struct file *fp, unsigned int cmd, unsigned long arg)
             //Sanity checks
             ASSERT((int)(ioread32(&pmadregs->Devnum) == pmaddev->devnum));
             IntId = (u32)ioread32(&pmadregs->IntID);
-            //ASSERT((int)((IntId & MAD_INT_BUFRD_OUTPUT_BIT) != 0));
-           
-            statusreg = ioread32(&pmadregs->Status);
-            if (statusreg != 0)
+            if ((IntId & MAD_INT_BUFRD_OUTPUT_BIT) == 0) 
+                {retval = -EIO;}
+            else
                 {
-                memcpy_fromio(&madregs, pmadregs, MADREGS_BASE_SIZE);
-                retval = maddev_status_to_errno(pmadregs->Devnum, &madregs);
+                statusreg = ioread32(&pmadregs->Status);
+                if (statusreg != 0)
+                    {
+                    memcpy_fromio(&madregs, pmadregs, MADREGS_BASE_SIZE);
+                    retval = maddev_status_to_errno(pmadregs->Devnum, &madregs);
+                    }
                 }
 
-            maddev_reset_io_registers(pmadregs, NULL);
+            maddev_reset_io_registers(pmaddev, NULL);
+        
+            //(Re)load the cache after the device completes the cache xfer
+            //Or prime the write-cache if empty
+            if ((retval == 0) || (retval == -ERESTART))
+                {
+                devcache = pmaddev->CacheMA;
+                devcache += MAD_READ_CACHE_SIZE;
+                memcpy_toio(devcache, CacheXfer.databufr, MAD_CACHE_SIZE_BYTES);
+                }
             maddev_enable_ints_release_lock(&pmaddev->devlock, &flags1);
-
-            //Load the cache after the device completes the i/o
-            devcache = (char __iomem *)((u64)pmadregs + MAD_CACHE_WRITE_OFFSET);
-            memcpy_toio(devcache, CacheXfer.databufr, MAD_CACHE_SIZE_BYTES);
             break;
 
         //Not implemented
 	    case MADDEV_IOCTL_GET_ENABLE:
 	    case MADDEV_IOCTL_GET_CONTROL:
-	        retval = -ENOSYS; 
-            break;
-
 	    default:
-		    retval = -EINVAL;
+		    retval = -ENOSYS;
 	    }
 
     mutex_unlock(&pmaddev->devmutex);
@@ -687,11 +699,11 @@ static struct kobj_type ktype_madcdev_default =
  */
 int maddevr_setup_cdev(PMADDEVOBJ pmaddev, int indx)
 {
-	int devno = MKDEV(maddev_major, indx);
+	int devno = MKDEV(maddevb_major, indx);
 	int rc = 0;
         
-	PINFO("maddevb_setup_cdev... dev#=%d pmaddev=%px maddev_major=%d maddev_minor=%d mkdev=x%X\n",
-		  indx, pmaddev, maddev_major, (maddev_minor+indx), devno);
+	PINFO("maddevr_setup_cdev... dev#=%d pmaddev=%px mkdev=x%X\n",
+		  indx, pmaddev, devno);
 
     //Initialize the cdev structure
 	cdev_init(&pmaddev->cdev_str, &maddevr_fops);
@@ -704,7 +716,7 @@ int maddevr_setup_cdev(PMADDEVOBJ pmaddev, int indx)
     pmaddev->cdev_added = (rc == 0);
 
     if (rc != 0)
-        {PERR("maddevb_setup_cdev... dev#=%u rc=%d\n", pmaddev->devnum, rc);}
+        {PERR("maddevr_setup_cdev... dev#=%u rc=%d\n", pmaddev->devnum, rc);}
 
     return rc;
 }
@@ -716,22 +728,27 @@ int maddevb_init_module(void)
 {
 	int   rc = 0;
 	int   devcount = 0;
+    int    num_static_devs = maddev_nbr_devs;
     size_t SetSize = (MADDEV_UNIT_SIZE * (maddev_max_devs+1));
   
     //int  mjr = 0;
     int len;
     u8 bMSI = (mad_pci_devid == MAD_PCI_BLOCK_MSI_DEVICE_ID);
-
     maddevb_major = maddev_major;
-	PINFO("maddevb_init_module... mjr=%d mnr=%d\n", maddevb_major, maddev_minor);
+	PINFO("maddevb_init_module entry... \n");
 
-    reg_blkdev_major = register_blkdev(reg_blkdev_major, MAD_MAJOR_DEVICE_NAME);
-	if (reg_blkdev_major < 0)
+    maddevb_major = register_blkdev(maddevb_major, MAD_MAJOR_DEVICE_NAME);
+	if (maddevb_major < 0)
 	    {
-        PERR("maddevb_init_module... reg_blkdev rc=%d\n", reg_blkdev_major);
+        PERR("maddevb_init_module:register_blkdev... rc=%d\n", maddevb_major);
 		return -EIO;
 	    }
-    ASSERT((int)(reg_blkdev_major > MADDEV_MAJOR_BLOCKDEV));
+
+    //ASSERT((int)(reg_blkdev_major > MADDEV_MAJOR_BLOCKDEV));
+    PINFO("maddevb_init_module... mjr=%d mnr=%d\n", 
+          maddevb_major, maddev_minor);
+    reg_blkdev_major = maddevb_major;
+    maddev_major = maddevb_major;
 
     //Create a class for creating device nodes for hotplug devices
     //Lop off the trailing X to make a generic class name in /sys/class/<name>
@@ -762,13 +779,13 @@ int maddevb_init_module(void)
 
     //* Register with the driver core through the bus driver API
     // Register as a pci device driver
-    maddev_driver.driver.p->driver = &maddev_driver.driver;
+    //maddev_driver.driver.p->driver = &maddev_driver.driver;
     //rc = maddev_kobject_init(&maddev_driver.driver.p->kobj, NULL, 
     //                         &mad_kset, &mad_ktype, "maddrvrb_kobj");
     rc = pci_register_driver(&maddev_driver);
     if (rc != 0)
         {
-        maddev_driver.driver.p->driver = NULL;
+        //maddev_driver.driver.p->driver = NULL;
         PERR("maddevb_init_module:pci_register_driver... rc=%d\n", rc);
 		goto InitFail;  
 	    }
@@ -777,16 +794,16 @@ int maddevb_init_module(void)
 
     /* Create & initialize each device. */
     PINFO("maddevb_init_module... #_static_devices=%d pmaddevs=%px memsize=%zu\n",
-          maddev_nbr_devs, mad_dev_objects, SetSize);
+          num_static_devs, mad_dev_objects, SetSize);
 
-    if (maddev_nbr_devs > 0) //Static devices
-        devcount = maddev_setup_devices(maddev_nbr_devs, false, bMSI); 
+    if (num_static_devs > 0) //Static devices
+        devcount = maddev_setup_devices(num_static_devs, false, bMSI); 
 
 #ifdef MADDEVOBJ_DEBUG /* only when debugging */
 	maddev_create_proc();
 #endif
 
-    if (maddev_nbr_devs == 0) //No static devices
+    if (num_static_devs == 0) //No static devices
         {rc = 0;} 
     else //Did at least one static device init succeed
         {rc = (devcount > 0) ? 0 : -ENODEV;}

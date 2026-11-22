@@ -66,10 +66,10 @@
 #undef   pci_free_irq_vectors
 #define  pci_free_irq_vectors  pcisim_free_irq_vectors
 
-#undef   pci_iomap
-#define  pci_iomap              pcisim_iomap
-#undef   pci_iounmap
-#define  pci_iounmap            pcisim_iounmap
+//#undef   pci_iomap
+//#define  pci_iomap              pcisim_iomap
+//#undef   pci_iounmap
+//#define  pci_iounmap            pcisim_iounmap
 
 #define  pci_enable_device      pcisim_enable_device
 #define  pci_disable_device     pcisim_disable_device
@@ -91,9 +91,9 @@ extern int    pcisim_disable_device(struct pci_dev* pcidev);
 extern int    pcisim_enable_msi_block(struct pci_dev* pcidev, int num);
 extern void   pcisim_disable_msi(struct pci_dev* pPciDev);
 
-extern void __iomem* 
-pcisim_iomap(struct pci_dev *dev, int bar, unsigned long max);
-extern void pcisim_iounmap(struct pci_dev *dev, void __iomem* pdevaddr);
+//extern void __iomem* 
+//pcisim_iomap(struct pci_dev *dev, int bar, unsigned long max);
+//extern void pcisim_iounmap(struct pci_dev *dev, void __iomem* pdevaddr);
 
 extern struct pci_dev*
 pcisim_get_device(unsigned int vendor, unsigned int device, struct pci_dev *from);
@@ -112,11 +112,17 @@ extern U32    pcisim_resource_start(const struct pci_dev *dev, int bar);
 extern U32    pcisim_resource_end(const struct pci_dev *dev, int bar);
 extern U32    pcisim_resource_len(const struct pci_dev *dev, int bar);
 extern U32    pcisim_resource_flags(const struct pci_dev *dev, int bar);
-
-extern int    sim_request_irq(unsigned int irq, 
+extern int  __must_check sim_request_irq(unsigned int irq, 
                               /*irqreturn_t (*isrfunxn)()*/ void* isrfunxn,
                               U32 flags, const char* dev_name, void* dev_id);
+
+#if LINUX_VERSION_CODE <= KERNEL_VERSION(5,15,999)
 extern int    sim_free_irq(unsigned int irq, void* dev_id);
+#endif
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(6,6,0)
+extern const void *free_irq(unsigned int irq, void *dev_id);
+#endif
+
 extern int pcisim_alloc_irq_vectors(struct pci_dev *pdev, unsigned int min_vecs, 
 		                            unsigned int max_vecs, unsigned int flags);
 extern void pcisim_free_irq_vectors(struct pci_dev *pdev);

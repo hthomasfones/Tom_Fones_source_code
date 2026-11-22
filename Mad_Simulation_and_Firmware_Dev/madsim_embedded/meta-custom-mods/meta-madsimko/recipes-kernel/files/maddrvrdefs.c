@@ -32,26 +32,30 @@
 /*******************************************************************************/
 
 #include <asm/io.h>
+#include <linux/delay.h>
 
 extern int mad_pci_devid;
 extern int maddev_max_devs;
 extern int reg_blkdev_major;
 
-static struct driver_private maddrvr_priv_data =
-{
-    .driver = NULL,
-};
+
+//static struct driver_private maddrvr_priv_data =
+//{
+//    .driver = NULL,
+//};
 
 static struct pci_driver maddev_driver =
 {
-	.driver = {.name = maddrvrname, .owner = THIS_MODULE, .p = &maddrvr_priv_data,},
-    //
-	.id_table = pci_ids,
+	.name = DRIVER_NAME,
+ 	.id_table = mad_pci_ids,
 	.probe    = maddev_probe,
-    .suspend  = NULL,
-    .resume   = NULL,
+    //.suspend  = NULL,
+    //.resume   = NULL,
 	.remove   = maddev_remove_pcidev,
-    .shutdown = maddev_shutdown,
+    .shutdown = maddev_shutdown_pcidev,
+    .driver = 
+         //{.name = DRIVER_NAME, .owner = THIS_MODULE, .p = &maddrvr_priv_data,},
+         {.name = DRIVER_NAME, .owner = THIS_MODULE,},
 };
 
 #if 0
@@ -67,22 +71,23 @@ static struct device_private maddev_priv_data =
 int maddev_probe(struct pci_dev *pcidev, const struct pci_device_id *ids)
 {
     int rc = MAD_NO_VENDOR_DEVID_MATCH; //-ECONNREFUSED;
-    U32 devnum;
+    U32 devnum = pcidev->dev.id;
     PMADDEVOBJ pmaddev = NULL;
     bool bMSI = 0;
 
     ASSERT((int)(VIRT_ADDR_VALID(pcidev, sizeof(struct pci_dev))));
-    devnum = pcidev->dev.id;
-    pmaddev = (PMADDEVOBJ)((U8*)mad_dev_objects + (MADDEV_UNIT_SIZE * devnum)); 
-
-	PINFO("maddev_probe... slotnum=%d pcidev=%px vendor=x%X pci_devid=x%X pmaddev=%px\n",
-          (int)devnum, pcidev, pcidev->vendor, pcidev->device, pmaddev);
+    devnum = (pcidev->dev.id > 0) ? pcidev->dev.id : 1;
+    pmaddev = (PMADDEVOBJ)((U8*)mad_dev_objects + (MADDEV_UNIT_SIZE * devnum));
+  
+	PINFO("maddev_probe... pci_dev_id=%d slot#=%d vendor=x%X pci_device=x%X pmaddev=%px pcidev=%px \n",
+          (int)pcidev->dev.id, (int)devnum, 
+          pcidev->vendor, pcidev->device, pmaddev, pcidev);
 
     if (pcidev->vendor != MAD_PCI_VENDOR_ID)
         {return rc;}
 
     #ifdef _CDEV_
-     if ((pcidev->device < MAD_PCI_CHAR_INT_DEVICE_ID) || 
+    if ((pcidev->device < MAD_PCI_CHAR_INT_DEVICE_ID) || 
         (pcidev->device > MAD_PCI_CHAR_MSI_DEVICE_ID)) 
         {return rc;}
 
@@ -101,13 +106,16 @@ int maddev_probe(struct pci_dev *pcidev, const struct pci_device_id *ids)
     pmaddev->pPcidev = pcidev;
 
     // Build the device object... 
-	return maddev_setup_device(pmaddev, &pmaddev->pPcidev, true, bMSI);
+	rc =  maddev_setup_device(pmaddev, &pmaddev->pPcidev, true, bMSI);
+    if (rc == 0)
+        maddev_nbr_devs++;
+    return rc;
 }
 //
-void maddev_shutdown(struct pci_dev *pcidev)
+void maddev_shutdown_pcidev(struct pci_dev *pcidev)
 {
     ASSERT((int)(VIRT_ADDR_VALID(pcidev, sizeof(struct pci_dev))));
-   	PINFO("maddev_shutdown... pcidev=%px\n", pcidev);
+   	PINFO("maddev_shutdown_pcidev... pcidev=%px\n", pcidev);
 
     //What else to do other than remove ?
     maddev_remove_pcidev(pcidev);
@@ -124,7 +132,7 @@ void maddev_remove_pcidev(struct pci_dev *pcidev)
     devnum = pcidev->dev.id;
     pmaddev = (PMADDEVOBJ)((u8*)mad_dev_objects + (MADDEV_UNIT_SIZE * devnum)); 
    
-	PINFO("maddev_remove... devnum=%d pmaddev=%px pcidev=%px\n",
+	PINFO("maddev_remove_pcidev... devnum=%d pmaddev=%px pcidev=%px\n",
           (int)devnum, pmaddev, pcidev);
 
     if (devnum > 0)
@@ -134,10 +142,7 @@ void maddev_remove_pcidev(struct pci_dev *pcidev)
 
 void maddev_release_device(struct device *pdev)
 {
-  
     struct pci_dev *ppcidev = container_of(pdev, struct pci_dev, dev);
-    //struct mad_dev_obj *pmaddev = 
-    //                    container_of(ppcidev, struct mad_dev_obj, pPcidev); 
     u32 devnum =  ppcidev->dev.id;
     struct mad_dev_obj *pmaddev = 
            (PMADDEVOBJ)((u8*)mad_dev_objects + (MADDEV_UNIT_SIZE * devnum)); 
@@ -146,10 +151,6 @@ void maddev_release_device(struct device *pdev)
           (int)devnum, pmaddev, ppcidev, pdev);
     ASSERT((int)(devnum==pmaddev->devnum));
     ASSERT((int)(ppcidev==pmaddev->pPcidev));
-
-    //if (devnum > 0)
-    //    if (pmaddev->bReady)
-    //        {maddev_remove_device(pmaddev);}
 }
 
 static struct kset mad_kset;
@@ -322,18 +323,21 @@ int maddev_mmap(struct file *fp, struct vm_area_struct* vma)
 
 //This function sets up one pci device object
 int maddev_setup_device(PMADDEVOBJ pmaddev, struct pci_dev** ppPcidevTmp, 
-    U8 bHPL, u8 bMSI)
+                        U8 bHPL, u8 bMSI)
 {
     uint32_t i = pmaddev->devnum;
     dev_t devno = MKDEV(maddev_major, i);
     //
-    char devname[30] = "";
     struct pci_dev* pPcidevTmp;
     struct pci_dev* pPcidev;
-    struct device   *pdev = NULL;
+    struct device*  pdev = NULL;
     int rc = 0;
     u16 num_irqs = 0;
     U32 flags1 = 0;
+
+    #ifdef _BLOCKIO_
+    devno = MKDEV(reg_blkdev_major, i);
+    #endif
 
 	PINFO("maddev_setup_device... dev#=%d pmaddev=%px mkdev=%x bHPL=%d bMSI=%d\n",
 		  (int)i, pmaddev, devno, bHPL, bMSI);
@@ -374,23 +378,26 @@ int maddev_setup_device(PMADDEVOBJ pmaddev, struct pci_dev** ppPcidevTmp,
         }
     //
     pPcidevTmp = *ppPcidevTmp;
-    pPcidevTmp->msi_cap = bMSI;
+    //This is a Linux PCI operation. Big nono here
+    ////pPcidevTmp->msi_cap = bMSI;
 
     //Assign the device name for this device before acquiring resources
     #ifdef _CDEV_
-        snprintf(devname, sizeof(devname), "maddevc_obj%d", (int)i);
+        snprintf(pmaddev->devname, sizeof(pmaddev->devname), "maddevc_obj%d", (int)i);
     #endif
     #ifdef _BLOCKIO_
-        snprintf(devname, sizeof(devname), "maddevb_obj%d", (int)i);
+        snprintf(pmaddev->devname, sizeof(pmaddev->devname), "maddevb_obj%d", (int)i);
     #endif
     
     num_irqs = (bMSI) ? MAD_NUM_MSI_IRQS : 0;
-    num_irqs++;
-    rc = maddev_claim_pci_resrcs(pPcidevTmp, pmaddev, devname, num_irqs);
+    pmaddev->pPcidev = pPcidevTmp;
+    //pmaddev->bMSI    = 1; //bMSI;
+    pmaddev->bMSI    = bMSI;
+    rc = maddev_acquire_pci_resrcs(pmaddev, num_irqs);
     if (rc != 0)
 		{
         mutex_unlock(&pmaddev->devmutex);
-        PERR("maddev_setup_device:maddev_claim_pci_resrcs... dev#=%u rc=%d\n",
+        PERR("maddev_setup_device... dev#=%u rc=%d\n",
 		     (int)i, rc);
 		return rc;
 		}
@@ -409,17 +416,18 @@ int maddev_setup_device(PMADDEVOBJ pmaddev, struct pci_dev** ppPcidevTmp,
     //We must completely implement what the PCI core would have set up by now
     pPcidev->driver = &maddev_driver;
     pPcidev->msi_cap = bMSI;
-   
+
+    #ifdef _MAD_SIMULATION_MODE_ 
     //Configure & register the generic device w/in pci_dev for the sysfs tree
-    sim_init_sysfs_device(pdev, pmaddev->devnum, devname, 
+    sim_init_sysfs_device(pdev, pmaddev->devnum, pmaddev->devname, 
                           (struct device_driver *)&maddev_driver, pmaddev,
                           maddev_release_device);
-    rc = register_device(pdev
-                         #ifdef _MAD_SIMULATION_MODE_ 
-                         // The simulator needs the device # & name
-                         , i, devname  //MadDevNames[i]
-                         #endif
-                         );
+    // The simulator needs the device # & name
+    rc = sim_register_device(pdev,i, pmaddev->devname); //MadDevNames[i]
+    #else
+    rc = device_register(pdev);
+    #endif
+
 	if (rc == 0) 
         {pmaddev->bDevRegstrd = true;}
     else
@@ -445,13 +453,28 @@ int maddev_setup_device(PMADDEVOBJ pmaddev, struct pci_dev** ppPcidevTmp,
         {
         maddev_release_pci_resrcs(pmaddev);
         mutex_unlock(&pmaddev->devmutex);
-        unregister_device(pmaddev->pdevnode, pmaddev->devnum);
+
+        #ifdef _MAD_SIMULATION_MODE_ 
+        sim_unregister_device(pmaddev->pdevnode, pmaddev->devnum);
+        #else
+        device_unregister(pmaddev->pdevnode);
+        #endif
+
         PERR("maddev_setup_device:dma_set_mask... dev#=%d rc=%d\n", (int)i, rc);
         return rc;
         }
  
     #ifdef _CDEV_
-	    rc = maddevc_setup_cdev(pmaddev, i);
+        //if (rc == 0)
+            rc = maddevc_alloc_xfer_memory(pmaddev, DMA_FROM_DEVICE);
+        if (rc == 0)
+            rc = maddevc_alloc_xfer_memory(pmaddev, DMA_TO_DEVICE);
+
+        if (rc != 0)
+            maddevc_free_xfer_memory(pmaddev);
+        else
+            rc = maddevc_setup_cdev(pmaddev, i);
+
         mutex_unlock(&pmaddev->devmutex);
     #endif
 
@@ -490,9 +513,10 @@ int maddev_setup_device(PMADDEVOBJ pmaddev, struct pci_dev** ppPcidevTmp,
 		}
 
      //Create a device node in the mad_class... the equivalent to mknod in BASH
-    pmaddev->pclassdev = device_create(mad_class, pdev, /* The parent device */ 
-		                               devno, NULL, /* no additional data */
-                                       devname);
+    pmaddev->pclassdev = 
+    device_create(mad_class, pdev, /* The parent device */ 
+		          devno, NULL, /* no additional data */
+                  pmaddev->devname);
     if (IS_ERR(pmaddev->pclassdev)) 
         {
         rc = PTR_ERR(pmaddev->pclassdev);
@@ -505,9 +529,9 @@ int maddev_setup_device(PMADDEVOBJ pmaddev, struct pci_dev** ppPcidevTmp,
     maddev_init_io_parms(pmaddev, i);
     WRITE_ONCE(pmaddev->bReady, true);
 
-    PINFO("maddev_setup_device... dev#=%d pdevobj=%px mkdev=%x devVA=%px devPA=x%llX rc=%d\n",
+    PINFO("maddev_setup_device... dev#=%d pdevobj=%px mkdev=%x devVA=%px devPA=x%llX devname=%s rc=%d\n",
           (int)i, (void *)pmaddev,  (uint32_t)devno, 
-          pmaddev->pDevBase, pmaddev->MadDevPA, rc);
+          pmaddev->pDevBase, pmaddev->MadDevPA, pmaddev->devname, rc);
 
     //Release our quantum - let waiting threads run
   	schedule(); 
@@ -550,8 +574,8 @@ void maddev_remove_device(PMADDEVOBJ pmaddev)
     int devnum = (int)pmaddev->devnum;
     dev_t devno = MKDEV(maddev_major, devnum);
 
-	PINFO("maddev_remove_device()... dev#=%d pmaddev=%px\n",
-		  devnum, (void *)pmaddev);
+	PINFO("maddev_remove_device()... dev#=%d pmaddev=%px devno=x%x\n",
+		  devnum, (void *)pmaddev, devno);
 
     if ((devnum < 1) || (devnum > maddev_max_devs)) 
         {
@@ -563,6 +587,7 @@ void maddev_remove_device(PMADDEVOBJ pmaddev)
     tasklet_kill(&pmaddev->dpctask); 
 
     #ifdef _CDEV_
+    maddevc_free_xfer_memory(pmaddev);
 	//cdev_del(&pmaddev->cdev_str);
     #endif
    
@@ -585,8 +610,12 @@ void maddev_remove_device(PMADDEVOBJ pmaddev)
         {device_destroy(mad_class, devno);}
 
     if (pmaddev->bDevRegstrd)
-        {
-        unregister_device(&pmaddev->pPcidev->dev, pmaddev->devnum);
+        { 
+        #ifdef _MAD_SIMULATION_MODE_ 
+        sim_unregister_device(&pmaddev->pPcidev->dev, pmaddev->devnum);
+        #else
+        device_unregister(&pmaddev->pPcidev->dev);
+        #endif
         pmaddev->bDevRegstrd = false;
         }
     else
@@ -688,7 +717,7 @@ irq_handler_t maddev_select_isr_function(int msinum)
         case 2:                                              
             isr_function = maddevc_msi_two_isr; 
             break;
-
+/*
         case 3:
             isr_function = maddevc_msi_three_isr; 
             break;
@@ -712,6 +741,7 @@ irq_handler_t maddev_select_isr_function(int msinum)
           case 8:
               isr_function = maddevc_msi_eight_isr; 
               break;
+*/              
         #endif
 
         #ifdef  _BLOCKIO_
@@ -753,42 +783,36 @@ irq_handler_t maddev_select_isr_function(int msinum)
         #endif
 
           default:;
-             PERR("maddev_claim_pci_resrcs:maddev_select_isr_function() invalid msi#(%d)\n", msinum);
+             PERR("maddev_acquire_pci_resrcs:maddev_select_isr_function() invalid msi#(%d)\n", msinum);
         }
 
     return isr_function;
 
 }
 
-int maddev_claim_pci_resrcs(struct pci_dev* pPcidev, PMADDEVOBJ pmaddev,
-                            char* DevName, u16 NumIrqs)
+int maddev_acquire_pci_resrcs(PMADDEVOBJ pmaddev, u16 NumIrqs)
 {
-    long int irqflags = IRQF_SHARED; //IRQF_TRIGGER_HIGH | IRQF_TRIGGER_LOW;
-    long int alloc_irq_flags = NR_IRQS_LEGACY;
-    U32 j = 0;
-    //
-    U8 bMSI = pPcidev->msi_cap;
-    irq_handler_t isr_function = NULL;
+    struct pci_dev* pPcidev = pmaddev->pPcidev;
+    U8 bMSI = (U8)pmaddev->bMSI;
+    //unsigned int irq_flags = bMSI ? PCI_IRQ_MSI : PCI_IRQ_INTX;
+
     int rc = 0;
     phys_addr_t BaseAddr = 0;
     phys_addr_t BCDPP = 0;
     phys_addr_t CachePA = 0;
+    phys_addr_t DataStore = 0;
     U64 Bar0end       = 0;
-    __iomem MADREGS *pmadregs = NULL;
-    //uint32_t regval;
-
+    u32 Devnum = 0;
+    int numirqs = 0;
+    //__iomem MADREGS *pmadregs = NULL;
+    PMADREGS pmadregs = NULL;
     uint32_t ResFlags;
-    U64 PciCnfgU64_0 = 0;
-    U64 PciCnfgU64_2 = 0;
-    U64 PciCnfgU64_4 = 0;
-    uint32_t PciCnfgLo = 0;
-    uint32_t PciCnfgHi = 0;
     U8  PciCnfgU8;
-
+ 
     rc = pci_enable_device(pPcidev);
 	if (rc != 0)
 		{
-		PERR("maddev_claim_pci_resrcs:pci_enable_device... dev=%d rc=%d\n",
+		PERR("maddev_acquire_pci_resrcs:pci_enable_device... dev=%d rc=%d\n",
              (int)pmaddev->devnum, rc);
         return rc;
         }
@@ -796,129 +820,295 @@ int maddev_claim_pci_resrcs(struct pci_dev* pPcidev, PMADDEVOBJ pmaddev,
     // Determine the device phys addr from Pci-Core *AND* PCI config space
     BaseAddr = pci_resource_start(pPcidev, 0);
     Bar0end  = pci_resource_end(pPcidev, 0);
-    //MapLen   = (U32)Bar0end - BaseAddr + 1;
     ResFlags = pci_resource_flags(pPcidev, 0);
-    
-    BCDPP    = pci_resource_start(pPcidev, 2);
-    CachePA  = pci_resource_start(pPcidev, 4);
+    CachePA  = pci_resource_start(pPcidev, 2);
+    DataStore = pci_resource_start(pPcidev, 4);
 
-    PINFO("pci_resource_start... dev#=%d, BaseAddr=x%llX BCDPP=x%llX CachePA=x%llX\n",
-          (int)pmaddev->devnum, BaseAddr, BCDPP, CachePA);
+    PINFO("maddev_acquire_pci_resrcs:pci_resource_start... dev#=%d, BaseAddr=x%llX CachePA=x%llX DataStore=%llx\n",
+          (int)pmaddev->devnum, BaseAddr, CachePA, DataStore);
+ 
+    SIMULATION_ASSERT((int)(CachePA == (BaseAddr + MAD_READ_CACHE_OFFSET)));
+
+    maddev_read_bars_from_config(pmaddev, BaseAddr, CachePA);
+
+    rc = pci_request_region(pPcidev, 0, pmaddev->devname);
+    if (rc != 0)
+        {
+        pci_disable_device(pPcidev);
+	    PERR("maddev_acquire_pci_resrcs:pci_request_region... dev=%d rc=%d\n",
+             (int)pmaddev->devnum, rc);
+        return rc;
+        }
+
+    #ifndef _MAD_SIMULATION_MODE_   
+    //#Sanity check: poke the bars on real hardware_  
+    maddev_poke_bars(pPcidev); 
+    #endif
+
+    //Get kernel mapped iomem addresses for the device
+    pmadregs = 
+    (PMADREGS)maddev_iomap(pPcidev, 0, MAD_BAR0_APERTURE_SIZE, BaseAddr);
+    if (pmadregs == NULL)
+        {rc = -EADDRNOTAVAIL;}
+
+    if (rc == 0)
+        {
+        pmaddev->CacheMA = 
+        maddev_iomap(pPcidev, 2, MAD_BAR2_APERTURE_SIZE, CachePA);
+        if (pmaddev->CacheMA == NULL)
+            {
+            rc = -EADDRNOTAVAIL;
+            maddev_iounmap(pPcidev, pmadregs);
+            }
+        }
+
+    if (rc != 0)
+        {
+        pci_release_region(pPcidev, 0);
+        pci_disable_device(pPcidev);
+        PERR("maddev_acquire_pci_resrcs:maddev_iomap... dev=%d rc=%d\n",
+             (int)pmaddev->devnum, rc);
+        return rc;
+        }
+
+    PINFO("maddev_acquire_pci_resrcs:maddev_iomap... dev=%d bar0_kva=%px\n",
+          (int)pmaddev->devnum, pmadregs);
+
+    pmaddev->MadDevPA = BaseAddr;
+    pmaddev->CachePA = CachePA;
+    pmaddev->pDevBase = pmadregs;
+    iowrite32(pmaddev->devnum, &pmadregs->Devnum);
+
+    BCDPP = (phys_addr_t)(BaseAddr + 
+             offsetof(MADREGS, BCDPP) + sizeof(phys_addr_t)); 
+    ////BCDPP |= 0xF0F0F0F000000000; //Quadword check         
+    maddev_iowrite64(BCDPP, (__iomem u8*)&pmadregs->BCDPP);
+  
+    //SIMULATION_ASSERT((int)(pmadregs == phys_to_virt(pmaddev->MadDevPA)));
+    Devnum = ioread32(&pmadregs->Devnum);
+    BCDPP  = maddev_ioread64((__iomem u8*)&pmadregs->BCDPP);
+    PINFO("maddev_acquire_pci_resrcs... dev=%d regs.Devnum=x%x regs.BCDPP=x%llx\n",
+          (int)pmaddev->devnum, Devnum, BCDPP);
+  
+    rc = pci_read_config_byte(pPcidev, PCI_INTERRUPT_LINE, &PciCnfgU8);
+    if (rc != 0)
+        {
+	    PERR("maddev_acquire_pci_resrcs:pci_read_config_dword... dev=%d rc=%d\n",
+             (int)pmaddev->devnum, rc);
+        maddev_release_pci_device(pmaddev);
+        return rc;
+        }
+
+    numirqs = maddev_setup_irq_vectors(pmaddev, NumIrqs, NumIrqs, bMSI);
+    if (numirqs < 1)
+        {
+        maddev_release_pci_device(pmaddev);
+        rc = (numirqs < 0) ? numirqs : -ENAVAIL;
+        }
+
+    PINFO("maddev_acquire_pci_resrcs... dev#=%u numirqs=%d rc=%d\n", 
+          pmaddev->devnum, numirqs, rc);
+
+    return rc;
+}
+
+void maddev_read_bars_from_config(PMADDEVOBJ pmaddev, 
+                                  phys_addr_t BaseAddr, phys_addr_t CachePA)
+{
+    struct pci_dev* pPcidev = pmaddev->pPcidev; 
+    U64 PciCnfgU64_0 = 0;
+    U64 PciCnfgU64_2 = 0;
+    U64 PciCnfgU64_4 = 0;
+    uint32_t PciCnfgLo = 0;
+    uint32_t PciCnfgHi = 0;
+    int rc = 0;
 
     rc = pci_read_config_dword(pPcidev, PCI_BASE_ADDRESS_0, &PciCnfgLo);
     if (rc == 0)
         {rc = pci_read_config_dword(pPcidev, (PCI_BASE_ADDRESS_1), &PciCnfgHi);}
     if (rc == 0)    
-        {PciCnfgU64_0 = ((U64)((U64)PciCnfgHi << 32) + PciCnfgLo);}
+        {PciCnfgU64_0 = ((U64)((U64)PciCnfgHi << 32) + (PciCnfgLo & 0xFFFFFFF0));}
 
     if (rc == 0)
         {rc = pci_read_config_dword(pPcidev, PCI_BASE_ADDRESS_2, &PciCnfgLo);}
     if (rc == 0)    
         {rc = pci_read_config_dword(pPcidev, (PCI_BASE_ADDRESS_3), &PciCnfgHi);}
     if (rc == 0)
-        {PciCnfgU64_2 = ((U64)((U64)PciCnfgHi << 32) + PciCnfgLo);}
+        {PciCnfgU64_2 = ((U64)(((U64)PciCnfgHi << 32) + (PciCnfgLo & 0xFFFFFFF0)));}
 
     if (rc == 0)
         {rc = pci_read_config_dword(pPcidev, (PCI_BASE_ADDRESS_4), &PciCnfgLo);}
     if (rc == 0)
         {rc = pci_read_config_dword(pPcidev, (PCI_BASE_ADDRESS_5), &PciCnfgHi);}
     if (rc == 0)
-        {PciCnfgU64_4 = ((U64)((U64)PciCnfgHi << 32) + PciCnfgLo);}
+        {
+        PciCnfgU64_4 = ((U64)(((U64)PciCnfgHi << 32) + (PciCnfgLo & 0xFFFFFFF0)));
+        maddev_storage_size = pci_resource_len(pPcidev, 4);
+        maddev_data_sectors = maddev_storage_size / MAD_SECTOR_SIZE;
+        g_gs = maddev_data_sectors;
+        }
 
     if (rc != 0)
-        {PWARN("maddev_claim_pci_resrcs:pci_read_config_dword... dev#=%d rc=%d\n",
+        {PWARN("maddev_read_bars_from_config... dev#=%d rc=%d\n",
                (int)pmaddev->devnum, rc);}
-    
-    PINFO("pci_read_config_dword(s)... dev#=%d PciCnfgU64_0=x%llX PciCnfgU64_2=x%llX PciCnfgU64_4=x%llX\n",
+    else
+        {
+        ASSERT((int)(BaseAddr == PciCnfgU64_0));
+        ASSERT((int)(CachePA == PciCnfgU64_2));
+        }
+
+    PINFO("maddev_acquire_pci_resrcs:pci_read_config_dword(s)...\n dev#=%d PciCnfgU64_0=x%llX PciCnfgU64_2=x%llX PciCnfgU64_4=x%llX\n",
           (int)pmaddev->devnum, PciCnfgU64_0, PciCnfgU64_2, PciCnfgU64_4);
-
-    //Confirm that we read the same values two different ways
-    ASSERT((int)(BaseAddr == PciCnfgU64_0));      
-    ASSERT((int)(BCDPP == PciCnfgU64_2));   
-    ASSERT((int)(CachePA == PciCnfgU64_4));
-
-    //Confirm that the simulator defines the device the way we expect
-    SIMULATION_ASSERT((int)(BCDPP == (BaseAddr + MADREGS_BASE_SIZE)));
-    SIMULATION_ASSERT((int)(CachePA == (BaseAddr + MAD_MAPD_READ_OFFSET)));
-
-    rc = pci_request_region(pPcidev, 0, DevName);
-    if (rc != 0)
-        {
-	    PERR("maddev_claim_pci_resrcs:pci_request_region... dev=%d rc=%d\n",
-             (int)pmaddev->devnum, rc);
-        return rc;
-        }
-
-    //Get a kernel virt addr for the device
-    pmadregs = pci_iomap(pPcidev, 0, sizeof(MADREGS));
-	if (pmadregs == NULL)
-        {
-        pci_release_region(pPcidev, 0);
-        PERR("maddev_claim_pci_resrcs:pci_iomap... dev=%d rc=%d\n",
-             (int)pmaddev->devnum, rc);
-        return -ENOMEM;
-        }
-
-    pmaddev->MadDevPA = BaseAddr;
-    //SIMULATION_ASSERT((int)(pmadregs == phys_to_virt(pmaddev->MadDevPA)));
-    iowrite32(pmaddev->devnum, &pmadregs->Devnum);
-    iowrite64(BCDPP, &pmadregs->BCDPP);
-    pmaddev->pDevBase  = pmadregs;
- 
-    rc = pci_read_config_byte(pPcidev, PCI_INTERRUPT_LINE, &PciCnfgU8);
-    if (rc != 0)
-        {
-	    PERR("maddev_claim_pci_resrcs:pci_read_config_dword... dev=%d rc=%d\n",
-             (int)pmaddev->devnum, rc);
-        pci_iounmap(pPcidev, pmaddev->pDevBase);
-        return rc;
-        }
-
-    //Optional integrity check - verfiying one retrieve of Irq vs another
-    //ASSERT((int)((int)PciCnfgU8 == pPcidev->irq));
-
-    if (bMSI)
-        {
-        //rc = pci_enable_msi_block(pPcidev, NumIrqs);
-        rc = pci_alloc_irq_vectors(pPcidev, 1, NumIrqs,
-                                   (alloc_irq_flags | PCI_IRQ_MSI));
-        if (rc != 0)
-	        {
-            pci_iounmap(pPcidev, pmaddev->pDevBase);
-            pci_release_region(pPcidev, 0);
-            PERR("maddev_claim_pci_resrcs:pci_enable_alloc_irq_vectors... dev=%d rc=%d\n",
-		         (int)pmaddev->devnum, rc);
-	        return rc;
-	        }
-        }
-
-    pmaddev->base_irq = pPcidev->irq;
-
-    //We need to wire the multiple irqs to the corresponding isr function
-    for (j=0; j < NumIrqs; j++)
-        {
-        isr_function = maddev_select_isr_function((int)j);
-        if (isr_function != NULL)
-            {rc = request_irq((pmaddev->base_irq + j), isr_function,
-                              irqflags, DevName, pmaddev);}
-        if (rc != 0)
-            {break;} //Any request_irq failure is fatal
-        }
-
-    if (rc != 0)
-        {
-        pci_free_irq_vectors(pPcidev);
-        pci_iounmap(pPcidev, pmaddev->pDevBase);
-        pci_release_region(pPcidev, 0);
-
-        PERR("maddev_claim_pci_resrcs:request_irq(%d)... dev=%d j=%d rc=%d\n",
-             (int)(pPcidev->irq+j), (int)pmaddev->devnum, (int)j, rc);
-        }
-
-    PINFO("maddev_claim_pci_resrcs... dev#=%u rc=%d\n", pmaddev->devnum, rc);
-
-    return rc;
+    PINFO("maddev_acquire_pci_resrcs:pci_read_config_dword(s)...dev#=%d datasize=%lld\n",
+          (int)pmaddev->devnum, maddev_storage_size);
 }
+
+int maddev_setup_irq_vectors(PMADDEVOBJ pmaddev, 
+                             int minvecs, int maxvecs, bool bMSI)
+{
+    struct pci_dev* pPcidev = pmaddev->pPcidev;
+
+    //long int int_flags = 0; //IRQF_SHARED; //IRQF_TRIGGER_HIGH | IRQF_TRIGGER_LOW;
+    //int irq_flags = 0;
+    int req_irq_flags = 0;
+    irq_handler_t isr_function = NULL;
+    //int msinum = 0;
+    int irq = 0;
+    int j;
+    int num_vecs = 0;
+    int num_alloc = 0;
+    int rc;
+    
+    PINFO("maddev_setup_irq_vectors... dev=%d pPcidev=%p msi=%d min:max=%d:%d \n",
+	      (int)pmaddev->devnum, pPcidev, (int)pmaddev->bMSI, minvecs, maxvecs);
+
+    pmaddev->num_irqs = 0;
+    pmaddev->base_irq = -1; 
+
+    //rc = pci_alloc_irq_vectors(pPcidev, 1, 1, PCI_IRQ_INTX);
+
+    //rc = pci_enable_msi_block(pPcidev, NumIrqs);
+    num_alloc = pci_alloc_irq_vectors(pPcidev, minvecs, maxvecs, PCI_IRQ_MSI);
+    if (num_alloc < 0)
+	    {
+        rc = num_alloc;
+        PERR("maddev_setup_irq_vectors:pci_alloc_irq_vectors... dev=%d rc=%d\n",
+	         (int)pmaddev->devnum, rc);
+	    return rc;
+	    }
+     
+    //We need to wire the multiple irqs to the corresponding isr function
+    for (j=0; j < num_alloc; j++)
+        {
+        irq = pci_irq_vector(pPcidev, j);
+        if (irq < 0) 
+            {
+            rc = irq;
+            break;
+            }
+
+        req_irq_flags = 0; //(j==0) ? IRQF_SHARED : 0;
+        //msinum = (irq_flags & PCI_IRQ_MSI) ? (j + 1) : 0;
+
+        isr_function = maddev_select_isr_function(j+1);
+        if (isr_function == NULL)
+            {rc = -EOPNOTSUPP;}
+        else
+            {rc = request_irq(irq, isr_function,
+                              req_irq_flags, pmaddev->devname, pmaddev);}
+        if (rc != 0)
+            {
+            PWARN("maddev_setup_irq_vectors:request_irq... dev=%d rc=%d\n",
+                  (int)pmaddev->devnum, rc);
+            break;
+            } 
+
+        num_vecs++;
+        pmaddev->irqs[j+1] = irq;
+        }
+ 
+     if (num_vecs < minvecs)
+        {
+        for (j=1; j <= num_vecs; j++)
+            free_irq(pmaddev->irqs[j], pmaddev);
+
+        pci_free_irq_vectors(pPcidev);
+        pmaddev->base_irq = -1;
+     
+        PERR("maddev_setup_irq_vectors... dev=%d insufficient irq vectors acquired (%d)\n",
+             (int)pmaddev->devnum, num_vecs);
+        num_vecs = 0;
+        }
+    else
+        {
+        pmaddev->base_irq = pci_irq_vector(pPcidev, 0);
+        PINFO("maddev_setup_irq_vectors... dev=%d min=%d max=%d num_vecs=%d\n",
+               (int)pmaddev->devnum, minvecs, maxvecs, num_vecs);
+        }
+
+    if (num_vecs > 0)
+        {
+        pmaddev->num_irqs = num_vecs;
+        pmaddev->base_irq = pmaddev->irqs[1];
+        }
+
+    return num_vecs;
+}
+
+ #ifndef _MAD_SIMULATION_MODE_
+// Sanity check with real hardware
+void maddev_poke_bars(struct pci_dev* pPcidev)
+{
+    __iomem u8* vbar0 = NULL;
+    __iomem u8* vbar2 = NULL;
+    __iomem u8* vbar4 = NULL;
+
+   vbar0 = pci_iomap(pPcidev, 0, 0);
+   if (vbar0 != NULL)
+        {
+        maddev_poke_bar(0, (__iomem u8*)(vbar0+0x64), 0xbadf00d);
+        pci_iounmap(pPcidev, vbar0);
+        }
+
+    vbar2 = pci_iomap(pPcidev, 2, 0);
+    if (vbar2 != NULL)
+        {
+        maddev_poke_bar(2, vbar2, 0xdeadbeef);
+        pci_iounmap(pPcidev, vbar2);
+        }
+
+    vbar4 = pci_iomap(pPcidev, 4, 0);
+    if (vbar4 != NULL)
+        {
+        maddev_poke_bar(4, vbar4, 0xfeeda11);
+        pci_iounmap(pPcidev, vbar4);
+        } 
+//* */
+}
+
+int maddev_poke_bar(int bar, void __iomem *vbarx, u32 wval)
+{
+    u32 readval0 =  0;
+    u32 readval1 =  0;
+    int rc = 0;
+ 
+    ASSERT((int)(vbarx != NULL));
+    //if (bar != 4)
+        readval0 =  ioread32(vbarx);
+    //udelay(1);      /* DIAGNOSTIC ONLY */
+    //if (bar != 4)
+    iowrite32(wval, vbarx);
+    //udelay(1);      /* DIAGNOSTIC ONLY */
+    //if (bar != 4)
+    readval1 = ioread32(vbarx); //maddev_guarded_ioread32(vbarx);
+    rc = (readval1 == wval) ? 0 : -EIO; 
+    
+    PINFO("maddev_poke_bar... bar=%d vbar=%px read,write,read = x%x x%x x%x rc=%d\n",
+          bar, vbarx, readval0, wval, readval1, rc);  
+          
+    return rc;      
+}
+#endif
 
 // This function releases PCI-related resources
 int maddev_release_pci_resrcs(PMADDEVOBJ pmaddev)
@@ -928,22 +1118,46 @@ int maddev_release_pci_resrcs(PMADDEVOBJ pmaddev)
 
     PINFO("maddev_release_pci_resrcs... dev#=%d\n", (int)pmaddev->devnum);
 
-    rc = free_irq(pmaddev->base_irq, pmaddev);
-    if (pmaddev->pPcidev->msi_cap != 0)
+    if (pmaddev->num_irqs > 0)
         {
-        for (j=1; j <= (MAD_NUM_MSI_IRQS); j++)
-            {rc = free_irq((pmaddev->base_irq+j), pmaddev);}
+        for (j = 1; j <= pmaddev->num_irqs; j++)
+            free_irq(pmaddev->irqs[j], pmaddev);
 
-        pci_disable_msi(pmaddev->pPcidev);
-        //pci_free_irq_vectors()
+        pci_free_irq_vectors(pmaddev->pPcidev);
         }
 
-    pci_free_irq_vectors(pmaddev->pPcidev);
-    pci_iounmap(pmaddev->pPcidev, pmaddev->pDevBase);
-    pci_release_region(pmaddev->pPcidev, 0);
-    rc = pci_disable_device(pmaddev->pPcidev);
-
+    pmaddev->num_irqs = 0;
+    pmaddev->base_irq = -1; 
+    maddev_release_pci_device(pmaddev);
+ 
     return rc;
+}
+
+void maddev_release_pci_device(PMADDEVOBJ pmaddev)
+{
+    if (pmaddev->pPcidev == NULL)
+        {
+        ASSERT((int)false);
+        return;
+        }
+
+   if (pmaddev->pDevBase != NULL)
+       {
+       pci_iounmap(pmaddev->pPcidev, pmaddev->pDevBase);
+       pmaddev->pDevBase = NULL;
+       }
+
+    //BARs 0,2 need to be unmapped & released   
+    maddev_iounmap(pmaddev->pPcidev, pmaddev->pDevBase);
+    pmaddev->pDevBase = NULL;
+    maddev_iounmap(pmaddev->pPcidev, pmaddev->CacheMA);
+    pmaddev->CacheMA = NULL;
+
+    pci_release_region(pmaddev->pPcidev, 0);
+    pci_release_region(pmaddev->pPcidev, 2);
+    ////pci_release_region(pmaddev->pPcidev, 4);
+
+    pci_disable_device(pmaddev->pPcidev);
 }
 
 ssize_t maddev_xfer_dma_page(PMADDEVOBJ pmaddev, struct page* pPage,
@@ -986,8 +1200,8 @@ ssize_t maddev_xfer_sgdma_pages(PMADDEVOBJ pmaddev,
                     (MAD_INT_STATUS_ALERT_BIT | MAD_INT_DMA_INPUT_BIT);
     enum dma_data_direction dmadir = DMADIR(bH2D);
     //
-    U32    DmaCntl = 
-           (bH2D) ? (MAD_DMA_CNTL_INIT | MAD_DMA_CNTL_H2D) : MAD_DMA_CNTL_INIT;
+    U32    DmaCntl = (bH2D) ? 
+           (MAD_DMA_CNTL_INIT | MAD_DMA_CNTL_H2D_BIT) : MAD_DMA_CNTL_INIT;
     U32    CntlReg = MAD_CONTROL_CHAINED_DMA_BIT;
     long   iostat;
     size_t iocount = 0;
@@ -1255,24 +1469,27 @@ void maddevc_program_stream_io(spinlock_t *splock, __iomem MADREGS *pmadregs,
 {
 	U32 CntlReg = ControlReg;
    	U32 flags1 = 0;
+    u32 devnum = 0; 
+    
+    ASSERT((int)(pmadregs != NULL));
+    devnum = ioread32(&pmadregs->Devnum);
 
     PINFO("maddevc_program_stream_io... dev#=%d PA=x%llX CntlReg=x%lX IntEnable=x%lX offset=%ld wr=%d\n",
-          (int)pmadregs->Devnum, (long long int)HostAddr, 
+          (int)devnum, (long long int)HostAddr, 
           (unsigned long)ControlReg, (unsigned long)IntEnableReg, (long int)offset, bH2D);        
-
-    ASSERT((int)(pmadregs != NULL));
 
     maddev_acquire_lock_disable_ints(splock, &flags1);
     //__iomem
 	maddev_program_io_regs(pmadregs, CntlReg, IntEnableReg, HostAddr);
 
+    //Only set the index register on sector-sized direct i/o
     if ((CntlReg & MAD_CONTROL_IOSIZE_BYTES_BIT) == 0)
         {
         ASSERT((int)((long)offset >= 0));
         if (bH2D) 
-            {pmadregs->ByteIndxWr = offset;}
+            {iowrite32(offset, &pmadregs->ByteIndxWr);}
         else
-            {pmadregs->ByteIndxRd = offset;}
+            {iowrite32(offset, &pmadregs->ByteIndxRd);}
         }
 
     //Write the 'go' bit to the hardware after programming the other registers
@@ -1281,34 +1498,51 @@ void maddevc_program_stream_io(spinlock_t *splock, __iomem MADREGS *pmadregs,
 	//
     maddev_enable_ints_release_lock(splock, &flags1);
 
-    PINFO("maddevc_program_stream_io... dev#=%d exit\n", (int)pmadregs->Devnum);        
+    PINFO("maddevc_program_stream_io... dev#=%d exit\n", 
+          (int)devnum);        
 
 	return;
 }
 
 //This function resets the hardware device to a standard state after an i/o
-void maddev_reset_io_registers(__iomem MADREGS *pmadregs, spinlock_t *splock)
+void maddev_reset_io_registers(struct mad_dev_obj *pmaddev, spinlock_t *splock)
 {
+    __iomem MADREGS *pmadregs = pmaddev->pDevBase;
+
 	u32 Status;
-    U32 IoTag;
+    u32 IoTag = 0;
    	U32 flags1 = 0;
+    u32 RStatus = 0, WStatus=0; //, WRStatus = 0;
+    u32 hdevnum = ioread32(&pmadregs->Devnum);
+
+    if (pmaddev->devnum != hdevnum)
+        {
+        PWARN("maddev_reset_io_registers... dev#=%d *!*\n", (int)hdevnum);
+	    return;
+        } 
 
     if (splock != NULL)
         {maddev_acquire_lock_disable_ints(splock, &flags1);}
 
     iowrite32(0, &pmadregs->MesgID);
     iowrite32(MAD_CONTROL_RESET_STATE, &pmadregs->Control);
-
-    Status = ioread32(&pmadregs->Status);
-    Status &= ~MAD_STATUS_ERROR_MASK;
-    iowrite32(Status, &pmadregs->Status);
-
     iowrite32(0, &pmadregs->IntID);
     iowrite32(0, &pmadregs->IntEnable);
 
+    //Zero out hard errors - leave other status bits as is
+    Status = ioread32(&pmadregs->Status);
+    RStatus = Status;
+    Status &= ~MAD_STATUS_ERROR_MASK;
+    WStatus = Status;
+    iowrite32(Status, &pmadregs->Status);
+
     IoTag = ioread32(&pmadregs->IoTag);
-    IoTag++;
-    iowrite32(IoTag, &pmadregs->IoTag);
+    iowrite32((IoTag+1), &pmadregs->IoTag);
+
+    //WRStatus = ioread32(&pmadregs->Status);
+    PINFO("maddev_reset_io_registers... dev#=%d R,W,Iotag,RIoTag=x%x x%x x%x x%x\n",
+         (int)ioread32(&pmadregs->Devnum), RStatus, WStatus, 
+         IoTag, ioread32(&pmadregs->IoTag));
 
 	if (splock != NULL)
         {maddev_enable_ints_release_lock(splock, &flags1);}
@@ -1321,14 +1555,18 @@ void maddev_reset_io_registers(__iomem MADREGS *pmadregs, spinlock_t *splock)
 int maddev_status_to_errno(int devnum, PMADREGS pmadregs)
 {
 int rc = 0;
-U32 StatusReg; 
+u32 Status, IntID, Control, StatusWork; 
 
     //BUG_ON(!(virt_addr_valid(pmadregs)));
-    StatusReg = (pmadregs->Status & ~MAD_STATUS_CACHE_INIT_MASK);
-	if ((pmadregs->IntID & MAD_INT_STATUS_ALERT_BIT) == 0)
+    IntID = pmadregs->IntID;
+	if ((IntID & MAD_INT_STATUS_ALERT_BIT) == 0)
         return 0;
 
-    switch(StatusReg)
+    Status = pmadregs->Status;
+    StatusWork = (Status & ~MAD_STATUS_NON_ERROR_MASK);
+    Control = pmadregs->Control;
+
+    switch(StatusWork)
         {
         case MAD_STATUS_NO_ERROR_MASK: //No Status bits set ?!?
             rc = -EBADE;               //Bad exchange - device disagrees w/ itself ?
@@ -1339,12 +1577,33 @@ U32 StatusReg;
            	break;
 
         case MAD_STATUS_OVER_UNDER_ERR_BIT: //The device indicates an overflow/underflow
-            //If the cache was empty... Try again after priming the cache
-           	if (pmadregs->Control & MAD_CONTROL_CACHE_XFER_BIT) 
-           		{rc = -ESTRPIPE;} //Streams pipe error - indicating temporary condition
+          	if ((Control & MAD_CONTROL_CACHE_XFER_BIT) == 0) 
+                {
+                if (Control & MAD_CONTROL_BUFRD_GO_BIT)
+                    rc = -ENXIO; //bad Address - out-of-bounds
+                }
             else
-           	    {rc = ((pmadregs->IntID & MAD_INT_OUTPUT_MASK) != 0) ? 
-                       -EOVERFLOW : -ENODATA;}
+                {
+                // Determine empty_cache vs enf-of-media 
+                if (IntID & MAD_INT_BUFRD_INPUT_BIT)
+                    {
+                    if (Status & MAD_STATUS_READ_CACHE_EMPTY_BIT)
+                        {rc = -ENODATA;} // Unprimed cache - just try again
+                    else
+                        {rc = -ENXIO;}  // Beyond end of device --> bad Address
+                    }
+
+                if (IntID & MAD_INT_BUFRD_OUTPUT_BIT)
+                    {    
+                    if (Status & MAD_STATUS_WRITE_CACHE_EMPTY_BIT)
+                        {rc = -ERESTART;} // Unprimed cache - just try again
+                    else
+                        {rc = -ENXIO;} // Beyond end of device --> bad Address
+                    }
+                }
+                
+                if (rc == 0)
+                    {rc = -EBADE;} //Bad exchange - device disagrees w/ itself ?
             break;
 
         case MAD_STATUS_DEVICE_BUSY_BIT: //The device indicates a busy state
@@ -1356,25 +1615,31 @@ U32 StatusReg;
            	break;
 
         case MAD_STATUS_INVALID_IO_BIT:
-          	rc = -ENOEXEC;
+          	rc = -EOPNOTSUPP;
             break;
 
         case MAD_STATUS_ERROR_MASK: //All remaining bits on after anding above
             //Assumed power failure (all bits on)  
-          	ASSERT((int)(pmadregs->Status == (U32)-1));
-            ASSERT((int)(pmadregs->IntID == (U32)-1));
+          	ASSERT((int)(Status == (U32)-1));
+            ASSERT((int)(IntID == (U32)-1));
           	rc = -ENODEV; //Well - not anymore
             break;
 
         default:
           	PWARN("maddev_status_to_errno: undefined device error!... dev#=%d IntID=x%X Control=x%X, Status=x%X\n",
-   	              devnum, (unsigned int)pmadregs->IntID, (unsigned int)pmadregs->Control, 
-   	              (unsigned int)pmadregs->Status);
-   	        rc = -EIO;
+   	              devnum, (unsigned int)IntID, (unsigned int)Control, 
+   	              (unsigned int)Status);
+   	        rc = -EBADE;   //Bad exchange - device disagrees w/ itself ?
         }
 
     if (rc != 0)
-        {PWARN("maddev_status_to_errno... dev#=%d rc=%d\n", devnum, rc);}
+        //{PWARN("maddev_status_to_errno... dev#=%d rc=%d\n", devnum, rc);}
+        {PWARN("maddev_status_to_errno... dev#=%d rc=%d\n"
+               "IntID=x%08X Status=x%08X StatusWork=x%08X "
+               "Control=x%08X ReadCacheDx=x%08X WriteCacheDx=x%08X\n",
+               devnum, rc, (unsigned int)IntID, (unsigned int)Status,
+               (unsigned int)StatusWork, (unsigned int)Control,
+               (unsigned int)pmadregs->CacheIndxRd, (unsigned int)pmadregs->CacheIndxWr);}
 
 	return rc;
 }
@@ -1387,10 +1652,20 @@ U32 maddev_wait_get_io_status(PMADDEVOBJ pmdo, wait_queue_head_t* io_q,
     PMADDEVOBJ pmaddev = pmdo;
     PMADREGS   pIsrState  = (PMADREGS)&pmaddev->IntRegState;
     U32 iostat = 0;
+    int rc = 0;
     
-    PINFO("maddev_wait_get_io_status() entry... dev#=%u\n", pmaddev->devnum);
+    //PINFO("maddev_wait_get_io_status() entry... dev#=%u\n", pmaddev->devnum);
+ 
     //Wait for the i/o-completion event signalled by the DPC
-    wait_event(*io_q, (*io_f != eIoPending));
+    //wait_event(*io_q, (*io_f != eIoPending));
+    rc = wait_event_interruptible_timeout(*io_q, (*io_f != eIoPending), 
+                                          msecs_to_jiffies(MAD_IO_TIMEOUT));
+    if (rc == 0) //Timeout
+       {
+       PWARN("mmaddev_wait_get_io_status()... dev#=%u I/O timeout\n", 
+             pmaddev->devnum);
+       return -ETIMEDOUT;
+       }     
 
     //Do we have a completed i/o or an error condition ?
     if (*io_f != eIoCmplt)

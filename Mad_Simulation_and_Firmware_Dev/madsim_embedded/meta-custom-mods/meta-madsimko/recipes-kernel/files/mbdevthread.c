@@ -33,6 +33,7 @@
 
 //
 #define _SIM_DRIVER_
+
 #include "madbus.h"
 
 static IoType mbdt_get_programmed_iotype(PMADREGS pMadDevRegs, u32* iotag);
@@ -240,25 +241,22 @@ static void mbdt_process_io(PMADBUSOBJ pmadbusobj, IoType iotype)
     u32 IntEnable = ioread32(&pmadregs->IntEnable);
 
     if (bMSI)
-        {  
-        // Our dumb device assigns msidx's in round-robin fashion
-        msidx = (ioread32(&pmadregs->IoTag) % 8) + 1; //0..7 --> 1..8  
-        }
+        {msidx = iotype - 1;}
 
-	PINFO("mbdthread:mbdt_process_io... dev#=%d iotype=%d IntEnable=x%lX msidx=%d\n",
-	   	  (int)pmadbusobj->devnum, iotype,
-          (long unsigned int)IntEnable, (int)msidx);
+	PINFO("mbdthread:mbdt_process_io... dev#=%d iotype=%d bmsi=%d msidx=%d IntEnable=x%lX\n",
+	   	  (int)pmadbusobj->devnum, 
+          iotype, bMSI, (int)msidx, (long unsigned int)IntEnable);
 
     ASSERT((int)(IntEnable != 0));
 
     switch (iotype)
         {
         case eBufrdRd: 
-            mbdt_process_bufrd_io(pmadbusobj, false, msidx);
+            mbdt_process_bufrd_io(pmadbusobj, bMSI, false, msidx);
             break;
 
         case eBufrdWr: 
-            mbdt_process_bufrd_io(pmadbusobj, true, msidx);
+            mbdt_process_bufrd_io(pmadbusobj, bMSI, true, msidx);
             break;
 
         case eLoadRdCache: 
@@ -278,11 +276,11 @@ static void mbdt_process_io(PMADBUSOBJ pmadbusobj, IoType iotype)
             break;
 
         case eDmaRead: 
-            mbdt_process_dma_io(pmadbusobj, false, msidx);
+            mbdt_process_dma_io(pmadbusobj, bMSI, false, msidx);
             break;
 
         case eDmaWrite: 
-            mbdt_process_dma_io(pmadbusobj, true, msidx);
+            mbdt_process_dma_io(pmadbusobj, bMSI, true, msidx);
             break;
 
         default:
@@ -300,7 +298,7 @@ static void mbdt_process_io(PMADBUSOBJ pmadbusobj, IoType iotype)
 //and updates the appropriate index register
 //Then it invokes the target device driver's Interrupt Service Routine
 //
-void mbdt_process_bufrd_io(PMADBUSOBJ pmadbusobj, bool bH2D, u32 msidx)
+void mbdt_process_bufrd_io(PMADBUSOBJ pmadbusobj, bool bMSI, bool bH2D, u32 msidx)
 {
    	//PMAD_SIMULATOR_PARMS pSimParms = &pmadbusobj->SimParms;
 	__iomem MADREGS *pmadregs = pmadbusobj->pmadregs;
@@ -310,6 +308,7 @@ void mbdt_process_bufrd_io(PMADBUSOBJ pmadbusobj, bool bH2D, u32 msidx)
     u32 ReadIndx = ioread32(&pmadregs->ByteIndxRd);
     u32 WriteIndx = ioread32(&pmadregs->ByteIndxWr);
     U32 Control  =  ioread32(&pmadregs->Control);
+    u32 mesgid =  bMSI ? (1 << msidx) : 0;
     U32 CountBits = 
         ((Control & MAD_CONTROL_IO_COUNT_MASK) >> MAD_CONTROL_IO_COUNT_SHIFT);
     U8       UnitSzB = ((Control & MAD_CONTROL_IOSIZE_BYTES_BIT) != 0);      
@@ -324,9 +323,7 @@ void mbdt_process_bufrd_io(PMADBUSOBJ pmadbusobj, bool bH2D, u32 msidx)
           (uint32_t)UnitSize, (uint32_t)IoCount, ReadIndx, WriteIndx);
 
     ASSERT((int)((Control & MAD_CONTROL_CACHE_XFER_BIT) == 0));
-    //if (bMSI)
-    //    {msidx = pmadregs->MesgID - 1;}
-    iowrite32(msidx, &pmadregs->MesgID);
+    iowrite32(mesgid, &pmadregs->MesgID);
 
 	if (bH2D)
 	    {
@@ -364,7 +361,8 @@ void mbdt_process_cache_io(PMADBUSOBJ pmadbusobj, bool write, u32 msidx)
     static u8 bouncebufr[MAD_CACHE_SIZE_BYTES];
 //
 	__iomem MADREGS *pmadregs = pmadbusobj->pmadregs;
-	__iomem U8*      pDevData = (__iomem u8*)((U64)pmadregs + MAD_DEVICE_DATA_OFFSET);
+	__iomem U8*      pDevData = 
+                     (__iomem u8*)((U64)pmadregs + MAD_DEVICE_DATA_OFFSET);
 	__iomem U8*      pCacheData = (__iomem u8*)pmadregs;
     u32 IntID =      ioread32(&pmadregs->IntID);
     u32 Status =     ioread32(&pmadregs->Status);
@@ -374,8 +372,8 @@ void mbdt_process_cache_io(PMADBUSOBJ pmadbusobj, bool write, u32 msidx)
 	    {
         CacheIndx = ioread32(&pmadregs->CacheIndxWr);
         iowrite32((IntID | MAD_INT_BUFRD_OUTPUT_BIT), &pmadregs->IntID);
-		pDevData += ((u64)(CacheIndx * MAD_SECTOR_SIZE));
-		pCacheData += MAD_CACHE_WRITE_OFFSET;
+		pDevData += ((u64)(CacheIndx * MAD_CACHE_SIZE_BYTES));
+		pCacheData += MAD_WRITE_CACHE_OFFSET;
 
 		// Return the error or push the write cache to the device,
         if (Status & MAD_STATUS_WRITE_CACHE_EMPTY_BIT)
@@ -389,7 +387,8 @@ void mbdt_process_cache_io(PMADBUSOBJ pmadbusobj, bool write, u32 msidx)
 		    {
             memcpy_fromio(bouncebufr, pCacheData, MAD_CACHE_SIZE_BYTES);
 	        memcpy_toio(pDevData, bouncebufr, MAD_CACHE_SIZE_BYTES);
- 			iowrite32((CacheIndx + MAD_CACHE_NUM_SECTORS), &pmadregs->CacheIndxWr);
+ 			iowrite32((CacheIndx + MAD_CACHE_NUM_SECTORS), 
+                       &pmadregs->CacheIndxWr);
 		    }
 	    }
 	else //cache read
@@ -398,7 +397,7 @@ void mbdt_process_cache_io(PMADBUSOBJ pmadbusobj, bool write, u32 msidx)
         iowrite32((IntID | MAD_INT_BUFRD_INPUT_BIT), &pmadregs->IntID);
         //Pull the device data into the cache,... 
 	    pDevData += ((u64)(CacheIndx * MAD_SECTOR_SIZE));
-		pCacheData += MAD_CACHE_READ_OFFSET;
+		pCacheData += MAD_READ_CACHE_OFFSET;
         memcpy_fromio(bouncebufr, pDevData, MAD_CACHE_SIZE_BYTES);
         memcpy_toio(pCacheData, bouncebufr, MAD_CACHE_SIZE_BYTES);
         iowrite32((CacheIndx + MAD_CACHE_NUM_SECTORS), &pmadregs->CacheIndxRd);
@@ -461,24 +460,19 @@ void mbdt_process_align_cache(PMADBUSOBJ pmadbusobj, bool bH2D, u32 msidx)
 }
 
 //This function implements one DMA-Io
-void mbdt_process_dma_io(PMADBUSOBJ pmadbusobj, bool bH2D, u32 msidx)
+void mbdt_process_dma_io(PMADBUSOBJ pmadbusobj, bool bMSI, bool bH2D, u32 msidx)
 {
     //PMAD_SIMULATOR_PARMS pSimParms = &pmadbusobj->SimParms;
 	__iomem MADREGS *pmadregs = pmadbusobj->pmadregs;
     u32 IntID =      ioread32(&pmadregs->IntID);
     u32 Status =     ioread32(&pmadregs->Status);
     U32 Control  =   ioread32(&pmadregs->Control);
+    u32 mesgid     = bMSI ? (1 << msidx) : 0;
     U8  bSGDMA     = ((Control & MAD_CONTROL_CHAINED_DMA_BIT) != 0);
     U32  CountBits =
          ((Control & MAD_CONTROL_IO_COUNT_MASK) >> MAD_CONTROL_IO_COUNT_SHIFT);
 	irqreturn_t  isr_rc;
 
-    //We know that the block-io driver has six MSI-ISRs
-    //MesgID 3..8 --> ISR[0..5] ... we just know
-    //
-    //if (pmadbusobj->pcidev.msi_cap != 0)
-    //    {msidx = pmadregs->MesgID - 3;}
- 
     if (bSGDMA)
         {
         if (bH2D)
@@ -499,12 +493,13 @@ void mbdt_process_dma_io(PMADBUSOBJ pmadbusobj, bool bH2D, u32 msidx)
             Status |= (CountBits << MAD_STATUS_READ_COUNT_SHIFT);
             }
         }
-
+        
+    iowrite32(mesgid, &pmadregs->MesgID);
     iowrite32(IntID, &pmadregs->IntID);
     iowrite32(Status, &pmadregs->Status);
     madsim_complete_simulated_io(pmadbusobj, pmadregs);
 
-//Invoke_ISR:; ASSERT((int)(PHYS_ADDR_VALID(HostAddr)));
+    //Invoke_ISR:; ASSERT((int)(PHYS_ADDR_VALID(HostAddr)));
     //PINFO("madbus_dev_thread:mbdt_processs_dma_io... dev#=%d IntID=x%X\n",
     //     (int)pmadbusobj->devnum, pmadregs->IntID);
 
@@ -526,10 +521,9 @@ void madsim_complete_simulated_io(void* vpmadbusobj, __iomem MADREGS *pmadregs)
     u32 devnum =      ioread32(&pmadregs->Devnum);
     u32 IntID =      ioread32(&pmadregs->IntID);
     u32 IntEnable =  ioread32(&pmadregs->IntEnable);
-    //u32 Status =     ioread32(&pmadregs->Status);
-    U32 DTBC         = ioread32(&pmadregs->DTBC);
     U32        DevDataOfst = ioread32(&pmadregs->DevDataOfst);
     U32        Control  = ioread32(&pmadregs->Control);
+    U32        DTBC  = ioread32(&pmadregs->DTBC);
     U32        CountBits = ((Control & MAD_CONTROL_IO_COUNT_MASK) >> 
                             MAD_CONTROL_IO_COUNT_SHIFT);
     U8         UnitSzB = ((Control & MAD_CONTROL_IOSIZE_BYTES_BIT) != 0);      
@@ -541,8 +535,8 @@ void madsim_complete_simulated_io(void* vpmadbusobj, __iomem MADREGS *pmadregs)
     __iomem U8* pDevAddr = NULL;
   
 	IoType     iotype = mbdt_get_programmed_iotype_worker(pmadregs);
-    U32        IoCount = 
-               (iotype < eLoadRdCache) ? ((CountBits + 1) * UnitSize) : DTBC;
+    U32        IoCount = (iotype < eLoadRdCache) ?
+                         ((CountBits + 1) * UnitSize) : DTBC;
     //U32        minsize = min_t(U32, IoCount, MAD_SECTOR_SIZE);      
     phys_addr_t HostPA = (phys_addr_t)ioread64(&pmadregs->HostPA);
 
@@ -571,7 +565,7 @@ void madsim_complete_simulated_io(void* vpmadbusobj, __iomem MADREGS *pmadregs)
         case eBufrdRd: 
             ByteIndx = ioread32(&pmadregs->ByteIndxRd);
             pDevAddr = (__iomem U8*)((U64)pDevData + ByteIndx); 
-            pHostData = phys_to_virt(HostPA);
+            pHostData = phys_to_virt((phys_addr_t)HostPA);
             memcpy_fromio(pHostData, pDevAddr, IoCount);
             iowrite32((ByteIndx+IoCount), &pmadregs->ByteIndxRd);
 		    break;
@@ -580,7 +574,7 @@ void madsim_complete_simulated_io(void* vpmadbusobj, __iomem MADREGS *pmadregs)
             //back up the index register because it has been advanced
             ByteIndx = ioread32(&pmadregs->ByteIndxWr);
             pDevAddr = (__iomem U8*)((U64)pDevData + ByteIndx); 
-            pHostData = phys_to_virt(HostPA);
+            pHostData = phys_to_virt((phys_addr_t)HostPA);
             memcpy_toio(pDevAddr, pHostData, IoCount);
             iowrite32((ByteIndx+IoCount), &pmadregs->ByteIndxWr);
 		    break;
@@ -624,9 +618,11 @@ void madsim_complete_simulated_sgdma(PMADBUSOBJ pmadbusobj,
                                      __iomem MADREGS *pmadregs)
 {
     __iomem MAD_DMA_CHAIN_ELEMENT *pSgle = pmadregs->SgDmaUnits;
-    bool       bH2D = ((ioread32(&pSgle->DmaCntl) & MAD_DMA_CNTL_H2D) != 0);
+    bool       bH2D = ((ioread32(&pSgle->DmaCntl) & MAD_DMA_CNTL_H2D_BIT) != 0);
     U32        IoCount = 0;
     U32        num_elems = 1;
+
+    ASSERT((int)((phys_to_virt(pmadregs->BCDPP) == pmadregs->SgDmaUnits)));
 
     madsim_complete_xfer_one_dma_element(pmadbusobj, pSgle);
     IoCount += ioread32(&pSgle->DXBC);
@@ -658,7 +654,7 @@ inline void madsim_complete_xfer_one_dma_element(PMADBUSOBJ pmadbusobj,
     U8*        pHpg = kmap_local_page(pSgle->hpage);
     U8*        pHostData = (U8*)((U64)pHpg + ioread32(&pSgle->hoffset));
     //
-    bool       bH2D = ((ioread32(&pSgle->DmaCntl) & MAD_DMA_CNTL_H2D) != 0);
+    bool       bH2D = ((ioread32(&pSgle->DmaCntl) & MAD_DMA_CNTL_H2D_BIT) != 0);
     U32        xferlen = ioread32(&pSgle->DXBC);
 
     #if 0

@@ -42,6 +42,7 @@
 #define _DEVICE_DRIVER_MAIN_
 #define _SIM_DRIVER_
 //
+//#define _MAD_SIMULATION_MODE_
 #include "madbus.h"
 #include <linux/dma-map-ops.h>
 
@@ -650,6 +651,22 @@ int rc = 0;
         PERR("madbus.ko... dev#=%d rc=%d\n", (int)pmadbusobj->devnum, rc);
         return rc;
         }
+
+    //Populate an array of three BAR parameter sets ... not the six bars   
+    //The device registers  
+    pmadbusobj->BarStart[0] = pmadbusobj->MadDevPA;
+    pmadbusobj->BarLen[0]   = MAD_BAR0_APERTURE_SIZE;
+    pmadbusobj->BarFlags[0] = IORESOURCE_MEM;
+
+    //The cache region
+    pmadbusobj->BarStart[1] = pmadbusobj->MadDevPA + MAD_BAR0_APERTURE_SIZE;
+    pmadbusobj->BarLen[1]   = MAD_BAR2_APERTURE_SIZE;
+    pmadbusobj->BarFlags[1] = IORESOURCE_MEM;
+
+    //The data region 
+    pmadbusobj->BarStart[2] = pmadbusobj->MadDevPA + MAD_DEVICE_DATA_OFFSET;
+    pmadbusobj->BarLen[2]   = MAD_BAR4_APERTURE_SIZE; /* actual BAR4 aperture size */;
+    pmadbusobj->BarFlags[2] = IORESOURCE_MEM;
 
     memset(pmadbusobj->pmadregs, 0x77, MAD_DEVICE_MAP_MEM_SIZE); //The whole device
     memset(pmadbusobj->pmadregs, 0x00, MAD_DEVICE_MEM_SIZE_NODATA); //Just the registers

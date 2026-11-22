@@ -74,8 +74,8 @@ struct device_private
 #if LINUX_VERSION_CODE <= KERNEL_VERSION(5,15,999)
 static int madbus_uevent(struct device *dev, struct kobj_uevent_env *env)
 #endif
+
 #if LINUX_VERSION_CODE >= KERNEL_VERSION(6,6,0)
-//int (*uevent)(const struct device *dev, struct kobj_uevent_env *env);
 static int madbus_uevent(const struct device *dev, struct kobj_uevent_env *env)
 #endif
 {
@@ -87,26 +87,40 @@ static int madbus_uevent(const struct device *dev, struct kobj_uevent_env *env)
 /*
  * Match LDD devices to drivers.  Just do a simple name test.
  */
-static int madbus_match(struct device *dev, struct device_driver *driver)
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(6, 12, 0) && \
+    LINUX_VERSION_CODE <= KERNEL_VERSION(6,12,255)
+static int 
+madbus_match(struct device *dev, const struct device_driver *driver)
 {
 	//return !strncmp(dev_name(dev), driver->name, strlen(driver->name));
     return 1;
 }
+#endif
+
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(6, 8, 0) && \
+    LINUX_VERSION_CODE <= KERNEL_VERSION(6,8,255)
+static int 
+madbus_match(struct device *dev, struct device_driver *driver)
+{
+	//return !strncmp(dev_name(dev), driver->name, strlen(driver->name));
+    return 1;
+}
+#endif
+
 //The bus type definition.
-//
 struct bus_type madbus_type =
 {
 	.name = "madbus",
 	.match = madbus_match,
 	.uevent = madbus_uevent,
 };
-//
+
 struct attribute madbus_attr =
 {
     .name = "madbus_attr",
     .mode = 1, 
 };
-//
+
 struct bus_attribute madbus_attr_ver =
 {
 	.attr = {.name = "madbus_attr", .mode=1,},
@@ -192,7 +206,7 @@ int  sim_request_irq(unsigned int irq, void* isrfunxn,
     pmadbusobj = &madbus_objects[devnum];
 
     irqdx = (int)(irq - (U32)(madbus_base_irq));
-    if ((irqdx < 0) || (irqdx > (MAD_NUM_MSI_IRQS + 1)))
+    if ((irqdx < 0) || (irqdx > (MAD_MAX_MSI_IRQS + 1)))
        {return -EINVAL;}
 
     bMSI = pmadbusobj->pcidev.msi_cap;
@@ -219,7 +233,7 @@ int sim_free_irq(unsigned int irq, void* dev_id)
 
     devnum = *(U32*)dev_id; //assumes device# is at offset zero
     irqdx = (int)(irq - (U32)(madbus_base_irq));
-    if ((irqdx < 0) || (irqdx > (MAD_NUM_MSI_IRQS + 1)))
+    if ((irqdx < 0) || (irqdx > (MAD_MAX_MSI_IRQS + 1)))
        {return -EINVAL;}
 
     return 0;       
@@ -479,19 +493,20 @@ int pcisim_enable_device(struct pci_dev* pPcidev)
 EXPORT_SYMBOL_GPL(pcisim_enable_device);
 
 //This function implements a simulation of the equivalent pci function
-int pcisim_disable_device(struct pci_dev* pPcidev);
-int pcisim_disable_device(struct pci_dev* pPcidev)
+void /*int*/ pcisim_disable_device(struct pci_dev* pPcidev);
+void /*int*/ pcisim_disable_device(struct pci_dev* pPcidev)
 {
    	struct madbus_object *mbobj;
 
     if (pPcidev == NULL)
-        {return -ENODEV;}
+        return;
+        //{return -ENODEV;}
 
     mbobj = container_of(pPcidev, struct madbus_object, pcidev);
     PINFO("pcisim_disable_device... dev#=%d mbobj=%px pcidev=%px\n",
 		  (int)mbobj->devnum, mbobj, &mbobj->pcidev);
 
-    return 0;
+    //return 0;
 }
 EXPORT_SYMBOL_GPL(pcisim_disable_device);
 
@@ -505,7 +520,7 @@ int pcisim_enable_msi_block(struct pci_dev* pPcidev, int num)
         {return -ENODEV;}
 
    // All MSIs plus one legacy-int - this is a little sloppy
-   if (num > (MAD_NUM_MSI_IRQS+1))
+   if (num > (MAD_MAX_MSI_IRQS+1))
        {return -EINVAL;}
 
     mbobj = container_of(pPcidev, struct madbus_object, pcidev);
@@ -667,25 +682,7 @@ phys_addr_t pcisim_resource_start(const struct pci_dev *pdev, int bar)
     if (pmadbusobj->pci_devid == 0)
         {BarAddr = (0LL)-1;}
     else
-        {
-        switch (bar)
-            {
-            case 0:
-                BarAddr = pmadbusobj->MadDevPA;  
-                break;
-
-             case 2:
-                 BarAddr = (pmadbusobj->MadDevPA + MADREGS_BASE_SIZE);  
-                 break;
-
-             case 4:
-                 BarAddr = (pmadbusobj->MadDevPA + MAD_MAPD_READ_OFFSET);    
-                 break;
-
-            default:
-                BarAddr = (U64)-EINVAL;
-            }
-        }
+        {BarAddr = pdev->resource[bar].start;}
 
     PINFO("pcisim_resource_start... devnum=%d bar=%d BarAddr=%llx\n", 
           (int)pmadbusobj->devnum, bar, BarAddr);
@@ -704,23 +701,7 @@ U64 pcisim_resource_end(const struct pci_dev *pdev, int bar)
     if (pmadbusobj->pci_devid == 0)
         {return -ENODEV;}
 
-    switch (bar)
-        {
-        case 0:
-            RegnEnd = (pmadbusobj->MadDevPA + MADREGS_BASE_SIZE);  
-            break;
-
-         case 2:
-             RegnEnd = (pmadbusobj->MadDevPA + MAD_REGISTER_BLOCK_SIZE);  
-             break;
-
-         case 4:
-             RegnEnd = (pmadbusobj->MadDevPA + MAD_DEVICE_DATA_OFFSET);    
-             break;
-
-        default:
-            RegnEnd = (U64)-EINVAL;
-        }
+    RegnEnd = pdev->resource[bar].end;
 
     PINFO("pcisim_resource_end... devnum=%d bar=%d RegnEnd=%llx\n", 
           (int)pmadbusobj->devnum, bar, RegnEnd);
@@ -737,10 +718,7 @@ U32 pcisim_resource_len(const struct pci_dev *pdev, int bar)
     if (pmadbusobj->pci_devid == 0)
         {return -ENODEV;}
 
-    if (bar != 0)
-       {return -EINVAL;}
-
-    return MADREGS_BASE_SIZE;
+    return resource_size(&pdev->resource[bar]);
 }
 EXPORT_SYMBOL_GPL(pcisim_resource_len);  
 
@@ -752,10 +730,7 @@ U32 pcisim_resource_flags(const struct pci_dev *pdev, int bar)
     if (pmadbusobj->pci_devid == 0)
         {return -ENODEV;}
 
-   if (bar > 0)
-       {return -EINVAL;}
-
-    return IORESOURCE_MEM;
+    return pdev->resource[bar].flags; //IORESOURCE_MEM;
 }
 EXPORT_SYMBOL_GPL(pcisim_resource_flags);  
 
@@ -799,9 +774,6 @@ void __iomem* pcisim_iomap(struct pci_dev *pdev, int bar, unsigned long size)
     if (pmadbusobj->pci_devid == 0)
         {rc = -ENODEV;}
 
-    if (bar != 0)
-        {rc = -EINVAL;}
-    
     if (rc == 0)
         {
         if (geAllocOrder == eDtbPrivMem) //Reserved nomap memory in device-tree
@@ -1018,9 +990,9 @@ int madbus_init_pci_config(PMADBUSOBJ pmadbusobj, bool bMSI)
 	U8*        pPciCnfgParm = (U8*)(pmadbusobj->PciConfig);
     U16 msgctl = 0;
 
-    u64 bar0 = (u64)pmadbusobj->MadDevPA;
-    u64 bar2 = (u64)pmadbusobj->MadDevPA + MADREGS_BASE_SIZE;
-    u64 bar4 = (u64)pmadbusobj->MadDevPA + MAD_MAPD_READ_OFFSET;
+    u64 pabar0 = (u64)pmadbusobj->MadDevPA; //device physical address
+    u64 pabar2 = (u64)pmadbusobj->MadDevPA + MAD_BAR0_APERTURE_SIZE; 
+    u64 pabar4 = (u64)pmadbusobj->MadDevPA + MAD_READ_CACHE_OFFSET; //cache data
     
     U64 SimParmsAddr = 0;
 
@@ -1028,23 +1000,24 @@ int madbus_init_pci_config(PMADBUSOBJ pmadbusobj, bool bMSI)
 		{return -ENODEV;}
 	
 	memcpy(pPciCnfgParm, DfltPciConfig, MAD_PCI_CFG_SPACE_SIZE);
-   	put_unaligned_le16((u16)pmadbusobj->pci_devid, &pPciCnfgParm[PCI_DEVICE_ID]);
+   	put_unaligned_le16((u16)pmadbusobj->pci_devid, 
+                       &pPciCnfgParm[PCI_DEVICE_ID]);
     put_unaligned_le16((u16)pmadbusobj->pci_devid, 
                        &pPciCnfgParm[PCI_SUBSYSTEM_ID]);
 
     /* write the BARs as LE32 pairs */
-    put_unaligned_le32((u32)(bar0 & AllFFs), 
+    put_unaligned_le32((u32)(pabar0 & AllFFs), 
                        &pPciCnfgParm[PCI_BASE_ADDRESS_0]);
-    put_unaligned_le32((u32)(bar0 >> 32), 
+    put_unaligned_le32((u32)(pabar0 >> 32), 
                        &pPciCnfgParm[PCI_BASE_ADDRESS_0 + 4]);
 
-    put_unaligned_le32((u32)(bar2 & AllFFs), 
+    put_unaligned_le32((u32)(pabar2 & AllFFs), 
                        &pPciCnfgParm[PCI_BASE_ADDRESS_2]);
-    put_unaligned_le32((u32)(bar2 >> 32), &pPciCnfgParm[PCI_BASE_ADDRESS_2 + 4]);
+    put_unaligned_le32((u32)(pabar2 >> 32), &pPciCnfgParm[PCI_BASE_ADDRESS_2 + 4]);
 
-    put_unaligned_le32((u32)(bar4 & AllFFs),
+    put_unaligned_le32((u32)(pabar4 & AllFFs),
                        &pPciCnfgParm[PCI_BASE_ADDRESS_4]);
-    put_unaligned_le32((u32)(bar4 >> 32), &pPciCnfgParm[PCI_BASE_ADDRESS_4 + 4]);
+    put_unaligned_le32((u32)(pabar4 >> 32), &pPciCnfgParm[PCI_BASE_ADDRESS_4 + 4]);
 
     pPciCnfgParm[PCI_INTERRUPT_LINE] = 
                  (U8)(madbus_base_irq + pmadbusobj->devnum);
@@ -1074,7 +1047,7 @@ int madbus_init_pci_config(PMADBUSOBJ pmadbusobj, bool bMSI)
 
     PINFO("madbus_init_pci_config... dev#=%d bMSI=%d PciCnfgBase0_loc,val=%px,x%llX\n",
           (int)pmadbusobj->devnum, bMSI, 
-          (void *)&pPciCnfgParm[PCI_BASE_ADDRESS_0], bar0);
+          (void *)&pPciCnfgParm[PCI_BASE_ADDRESS_0], pabar0);
 
     return 0;
 }
@@ -1109,7 +1082,25 @@ void madbus_init_pcidev(PMADBUSOBJ pmadbusobj, bool bMSI)
     pPciCnfgParm = &(pmadbusobj->PciConfig[PCI_INTERRUPT_LINE]);
     //pPcidev->irq = pmadbusobj->base_irq; //(int)*pPciCnfgParm;
 
-    pPcidev->msi_cap = pmadbusobj->PciConfig[PCI_CAPABILITY_LIST + PCI_CAP_ID_MSI];
+    pPcidev->msi_cap = 
+        pmadbusobj->PciConfig[PCI_CAPABILITY_LIST + PCI_CAP_ID_MSI];
+
+    //Populate the three bar parameter sets in the resource area
+    //from the three internal sets
+    pPcidev->resource[0].start = pmadbusobj->BarStart[0];
+    pPcidev->resource[0].end =   pmadbusobj->BarStart[0] + 
+                                 pmadbusobj->BarLen[0] - 1;
+    pPcidev->resource[0].flags = pmadbusobj->BarFlags[0];
+
+    pPcidev->resource[2].start = pmadbusobj->BarStart[1];
+    pPcidev->resource[2].end =   pmadbusobj->BarStart[1] + 
+                                 pmadbusobj->BarLen[1] - 1;
+    pPcidev->resource[2].flags = pmadbusobj->BarFlags[1];
+
+    pPcidev->resource[4].start = pmadbusobj->BarStart[2];
+    pPcidev->resource[4].end =   pmadbusobj->BarStart[2] + 
+                                 pmadbusobj->BarLen[2] - 1;
+    pPcidev->resource[4].flags = pmadbusobj->BarFlags[2];
 
     //We don't fully populate the pci slot struct 
     pPcidev->slot = &pmadbusobj->pciSlot;

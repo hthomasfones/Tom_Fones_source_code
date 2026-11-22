@@ -68,8 +68,10 @@ struct async_work
 // The device context structure
 struct mad_dev_obj
 {
-	uint32_t           devnum;
 	//U32                size;       /* amount of data stored here */
+    uint32_t           devnum;
+    char               devname[30];
+    U32                bMSI;
     int                base_irq;
     struct mutex       devmutex;     
 	spinlock_t         devlock;
@@ -79,9 +81,14 @@ struct mad_dev_obj
     U32                bReady;
     U32                bDevRegstrd;
     phys_addr_t        MadDevPA;
+    phys_addr_t        BCDPP;
+    phys_addr_t        CachePA;
+    __iomem u8*        CacheMA;  //Mapped Address
 	struct page*       pfn_pg;
 	__iomem MADREGS   *pDevBase;
  	PMAD_SIMULATOR_PARMS pSimParms;
+    int num_irqs;
+    int irqs[10]; 
 	struct tasklet_struct dpctask;
  	wait_queue_head_t  read_q;
 	U32                read_f;
@@ -98,16 +105,22 @@ struct mad_dev_obj
     struct async_work  wr_workq;
     struct vm_area_struct* vma;
 
-    //MAD_DMA_CHAIN_ELEMENT SgDmaUnits[MAD_SGDMA_MAX_SECTORS];
     struct scatterlist *sglist; //[MAD_SGDMA_MAX_PAGES];
     //
     char               pci_config_space[MAD_PCI_CFG_SPACE_SIZE];
+
+    #ifdef _CDEV_
+        u8*        pReadBufr;
+        dma_addr_t dma_read_addr;
+        u8*        pWriteBufr;
+        dma_addr_t dma_write_addr;
+    #endif
 
     #ifdef _BLOCKIO_
         struct maddev_blk_dev *pmdblkdev;
         struct kmem_cache *pcmd_cache;
         atomic_t     batomic;
-     #endif
+    #endif
 
     struct cdev   cdev_str;	  /* Char device structure */
     char          junk[sizeof(struct cdev)];
@@ -139,7 +152,7 @@ void maddev_remove_devices(int num_devices);
 void maddev_cleanup_module(void);
 void maddev_release_device(struct device *pdev);
 int  maddev_probe(struct pci_dev *pcidev, const struct pci_device_id *ids);
-void maddev_shutdown(struct pci_dev *pcidev);
+void maddev_shutdown_pcidev(struct pci_dev *pcidev);
 void maddev_remove_pcidev(struct pci_dev *pcidev);
 int  maddev_setup_device(PMADDEVOBJ pmaddev, 
                          struct pci_dev** ppPciDvTmp, U8 HPL, u8 bMSI);
@@ -148,14 +161,14 @@ loff_t  maddev_llseek(struct file *filp, loff_t off, int whence);
 bool  maddev_need_sg(struct page* pPages[], u32 num_pgs);
 void maddevc_program_stream_io(spinlock_t *splock, __iomem MADREGS *pmadregs,
 		                       U32 ControlReg, U32 IntEnableReg,
-                             phys_addr_t HostAddr, U32 offset, bool bH2D);
-void maddev_reset_io_registers(__iomem MADREGS *pmadregs, spinlock_t *splock);
+                               phys_addr_t HostAddr, U32 offset, bool bH2D);
+void maddev_reset_io_registers(struct mad_dev_obj *pmaddev, spinlock_t *splock);
 int maddev_status_to_errno(int devnum, __iomem MADREGS *pmadregs);
 U32 maddev_wait_get_io_status(struct mad_dev_obj *pmaddev, wait_queue_head_t* io_q,
                               U32* io_f, spinlock_t* plock0); 
 void maddev_get_pciconfig_sim(void* pPciCnfg, U32 Len);
-int  maddev_claim_pci_resrcs(struct pci_dev* pPcidev, 
-                             PMADDEVOBJ pmaddev, char* Devname, U16 NumIrqs);
+int  maddev_acquire_pci_resrcs(/*struct pci_dev* pPcidev,*/ 
+                             PMADDEVOBJ pmaddev, U16 NumIrqs);
 int maddev_release_pci_resrcs(PMADDEVOBJ pmaddev);
 int  maddev_exchange_sim_parms(struct pci_dev** ppPcidev, PMADDEVOBJ pmaddev);
 void maddev_init_io_parms(PMADDEVOBJ pmaddev, uint32_t indx);
@@ -189,6 +202,13 @@ irq_handler_t maddev_select_isr_function(int msinum);
 void maddev_vma_open(struct vm_area_struct* vma);
 void maddev_vma_close(struct vm_area_struct* vma);
 void maddev_kset_unregister(void);
+void maddev_read_bars_from_config(PMADDEVOBJ pmaddev, 
+                                  phys_addr_t BaseAddr, phys_addr_t CachePA);
+int maddev_setup_irq_vectors(/*struct pci_dev* pPcidev,*/ PMADDEVOBJ pmaddev, 
+                             int minvecs, int maxvecs, bool bMSI);
+void maddev_release_pci_device(PMADDEVOBJ pmaddev);
+void maddev_poke_bars(struct pci_dev* pPcidev);
+int maddev_poke_bar(int bar, void __iomem *barx, u32 wval);
 
 //inline functions
 #ifdef _MAD_SIMULATION_MODE_
@@ -239,13 +259,26 @@ maddev_set_dirty_pages(struct page* page_list[], u32 num_pgs)
     return;
 }
 
-static inline void maddev_program_io_regs(__iomem MADREGS *pmadregs, ULONG ControlReg, 
-                                          ULONG IntEnableReg, phys_addr_t HostAddr)
+static inline void 
+maddev_program_io_regs(__iomem MADREGS *pmadregs, ULONG ControlReg, 
+                       ULONG IntEnableReg, dma_addr_t HostAddr)
 {
+    u8 __iomem *host_pa = (u8 __iomem *)&pmadregs->HostPA;
+
     iowrite32(0, &pmadregs->IntID);
+    (void)ioread32(&pmadregs->IntID);
+
     iowrite32(IntEnableReg, &pmadregs->IntEnable);
-    iowrite64(HostAddr, &pmadregs->HostPA);
+    (void)ioread32(&pmadregs->IntEnable);
+
+    iowrite32(lower_32_bits(HostAddr), host_pa);
+    (void)ioread32(host_pa);
+
+    iowrite32(upper_32_bits(HostAddr), host_pa + 4);
+    (void)ioread32(host_pa + 4);
+
     iowrite32(ControlReg, &pmadregs->Control);
+    (void)ioread32(&pmadregs->Control);
 }
 
 //This function computes the transfer count from the input parameters
@@ -311,6 +344,31 @@ maddev_sg_set_pages(u32 num_pgs, struct page* page_list[],
         }
 }
 
+static inline __iomem u8* 
+maddev_iomap(struct pci_dev *pcidev, int barnum, size_t mapsize, 
+             phys_addr_t phys_addr)
+{
+#ifdef _MAD_SIMULATION_MODE_
+    return phys_to_virt(phys_addr);
+#else    
+    return pci_iomap(pcidev, barnum, mapsize);
+#endif    
+}
+
+static inline void  
+maddev_iounmap(struct pci_dev *pcidev, void __iomem * mbarx)
+{
+#ifndef _MAD_SIMULATION_MODE_
+    if (mbarx != NULL)
+        {pci_iounmap(pcidev, mbarx);}
+#endif
+
+    return;
+}
+
+
+
+
 static inline void 
 maddev_dma_unmap_sglist(struct device* pdev, struct scatterlist sgl[],
                         u32 num_pgs, enum dma_data_direction dir)
@@ -345,7 +403,14 @@ Next_HWSGLE(MAD_DMA_CHAIN_ELEMENT __iomem *pDevSgle, phys_addr_t NextCDPP)
 {
     ASSERT((int)(NextCDPP != MAD_DMA_CDPP_END));    
     MAD_DMA_CHAIN_ELEMENT __iomem *pHwSgle = pDevSgle;
-    return  (pHwSgle++);
+    pHwSgle++;
+    return  pHwSgle;
+}
+
+static inline u32 maddev_guarded_ioread32(__iomem u8* vaddr)
+{
+    u32 val = ioread32(vaddr);
+    return (val != 0xFFFFFFFF) ? val : ioread32(vaddr);
 }
 
 #if 0 //int maddev_kobject_register(struct kobject* pkobj, struct kobject* pPrnt, const char *objname)
@@ -388,3 +453,17 @@ int maddev_kset_create()
 #endif //0
 //
 #endif //_MAD_DRVR_DEFS_
+
+static inline u64 maddev_ioread64(const __iomem u8* ioaddr)
+{
+    return 
+    //readq(ioaddr); //Prove quadword read
+    ((u64)((u64)(ioread32((__iomem u64 *)(ioaddr + 4))) << 32) | ioread32(ioaddr));
+}
+
+static inline void maddev_iowrite64(u64 Val64, __iomem u8*ioaddr)
+{
+    iowrite32(lower_32_bits(Val64), (__iomem u32 *)ioaddr);
+    iowrite32(upper_32_bits(Val64), (__iomem u32 *)(ioaddr + 4));
+    //writeq(Val64, (void __iomem *)ioaddr); //Prove quadword write
+}

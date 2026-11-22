@@ -60,6 +60,7 @@ extern struct ida maddevb_indexes;
 extern char MadDevNames[10][20];
 static LIST_HEAD(maddevb_list);
 extern int reg_blkdev_major;
+extern resource_size_t maddev_storage_size;
 
 static void maddevb_free_blockdev_storage(struct maddev_blk_dev *dev, bool is_cache);
 static struct maddev_blk_dev *maddevb_alloc_blockdev(PMADDEVOBJ pmaddev);
@@ -1611,7 +1612,7 @@ static const struct block_device_operations maddevb_fops =
     //.revalidate_disk = pmdblkio_revalidate_disk,
     .swap_slot_free_notify 
                      = maddevb_swap_slot_free_notify,
-    .report_zones    = maddevb_zone_report,
+    //.report_zones    = maddevb_zone_report,
 };
 
 static struct maddev_blk_dev *maddevb_alloc_blockdev(PMADDEVOBJ pmaddev)
@@ -1666,6 +1667,12 @@ static struct maddev_blk_dev *maddevb_alloc_blockdev(PMADDEVOBJ pmaddev)
     return pmdblkdev;
 }
 
+struct queue_limits qlimits = 
+{
+    .logical_block_size  = MAD_SECTOR_SIZE,
+    .physical_block_size = MAD_SECTOR_SIZE,
+};
+
 int maddevb_gendisk_add(struct maddev_blk_dev *pmdblkdev)
 {
 	struct maddev_blk_io *pmdblkio = pmdblkdev->pmdblkio;
@@ -1678,7 +1685,7 @@ int maddevb_gendisk_add(struct maddev_blk_dev *pmdblkdev)
     PINFO("maddevb_gendisk_add... dev#=%u pmdblkdev=%px mjr=%d size=%llu\n",
           pmaddev->devnum, (void *)pmdblkdev, pmdblkdev->major, size);
 
-	gdisk = blk_mq_alloc_disk(pmdblkio->tag_set, pmdblkdev);
+	gdisk = maddevb_blk_mq_alloc_disk(pmdblkio->tag_set, &qlimits, pmdblkdev);
 	if (gdisk == NULL)
         {
 		rc = -ENOMEM;
@@ -1754,7 +1761,7 @@ static int maddevb_add_blockdev(struct maddev_blk_dev *pmdblkdev)
     pmdblkio->pmdblkdev = pmdblkdev;
     pmdblkdev->pmdblkio = pmdblkio;
 
-	pmaddev->sglist = kmalloc_array((MAD_SGDMA_MAX_ENTRYS + 1),
+	pmaddev->sglist = kmalloc_array((MAD_SGDMA_MAX_LIST_ENTRYS + 1),
 	                                sizeof(struct scatterlist), GFP_KERNEL);
     if (pmaddev->sglist == NULL) 
 	   {
@@ -1786,10 +1793,16 @@ static int maddevb_add_blockdev(struct maddev_blk_dev *pmdblkdev)
                 goto out_cleanup_queues;
 
             pmdblkio->tag_set->timeout = 3 * HZ;
-            pmdblkio->reqQ = blk_mq_init_queue(pmdblkio->tag_set);
+			#if (LINUX_VERSION_CODE >= KERNEL_VERSION(6,12,0))
+                 pmdblkio->reqQ = NULL; //Until blk_mq_alloc_disk() creates the request queue later.
+			#else
+                pmdblkio->reqQ = blk_mq_init_queue(pmdblkio->tag_set);
+			#endif
+
             if (IS_ERR(pmdblkio->reqQ))
                 {
-                rc = -ENOMEM;
+                rc = PTR_ERR(pmdblkio->reqQ);
+				pmdblkio->reqQ = NULL;
                 goto out_cleanup_tags;
                 }
 
@@ -1824,12 +1837,6 @@ static int maddevb_add_blockdev(struct maddev_blk_dev *pmdblkdev)
 		maddevb_setup_bwtimer(pmdblkio);
 	    }
 
-	if (pmdblkdev->cache_size > 0)
-        {
-		set_bit(MADDEVB_DEV_FL_CACHE, &pmdblkdev->flags);
-		blk_queue_write_cache(pmdblkio->reqQ, true, true);
-	    }
-
     #ifdef MADDEVB_ZONED
 	if (pmdblkdev->zoned) 
         {
@@ -1857,6 +1864,12 @@ static int maddevb_add_blockdev(struct maddev_blk_dev *pmdblkdev)
 	rc = maddevb_gendisk_add(pmdblkdev);
 	if (rc)
 		goto out_cleanup_zone;
+
+	if (pmdblkdev->cache_size > 0)
+        {
+		set_bit(MADDEVB_DEV_FL_CACHE, &pmdblkdev->flags);
+		maddevb_blk_queue_write_cache(pmdblkio->reqQ /*, true, true*/);
+	    }
 
 	spin_lock(&pmdblkio->lock);
 	list_add_tail(&pmdblkio->list, &maddevb_list);
@@ -1928,8 +1941,9 @@ void maddevb_config_discard(struct maddev_blk_io *pmdblkio)
 
 	pmdblkio->reqQ->limits.discard_granularity = pmdblkio->pmdblkdev->blocksize;
 	pmdblkio->reqQ->limits.discard_alignment = pmdblkio->pmdblkdev->blocksize;
-	blk_queue_max_discard_sectors(pmdblkio->reqQ, UINT_MAX >> 9);
-
+	#if (LINUX_VERSION_CODE < KERNEL_VERSION(6,12,0))
+	    blk_queue_max_discard_sectors(pmdblkio->reqQ, UINT_MAX >> 9);
+    #endif
 	#if LINUX_VERSION_CODE <= KERNEL_VERSION(5,15,999)
 	blk_queue_flag_set(QUEUE_FLAG_DISCARD, pmdblkio->reqQ);
 	#endif
@@ -1967,6 +1981,8 @@ void maddevb_swap_slot_free_notify(struct block_device* bdev,
     return;
 }
 
+#if 0
+//#if LINUX_VERSION_CODE <= KERNEL_VERSION(6,6,999) //int maddevb_zone_report()
 int maddevb_zone_report(struct gendisk *disk, sector_t sector,
 		                /*struct blk_zone *zones,*/ 
 						unsigned int nr_zones, report_zones_cb cb, void* data)
@@ -1974,6 +1990,11 @@ int maddevb_zone_report(struct gendisk *disk, sector_t sector,
 	static fmode_t mode = FMODE_READ | FMODE_WRITE;
     struct block_device *bdev = 
 	                    maddevb_blkdev_get_by_dev(disk_devt(disk), mode, NULL);
+	//#if (LINUX_VERSION_CODE >= KERNEL_VERSION(6,8,0))
+    //struct bdev_handle  *hbdev = (struct bdev_handle *)bdev;					
+    //bdev = hbdev->bdev;
+	//#endif
+
 	struct maddev_blk_dev *pmdblkdev = bdev->bd_disk->private_data;
     PMADDEVOBJ pmaddev   = (PMADDEVOBJ)pmdblkdev->pmaddev;
  
@@ -1989,15 +2010,28 @@ int maddevb_zone_report(struct gendisk *disk, sector_t sector,
 	} */
     
 	#if LINUX_VERSION_CODE <= KERNEL_VERSION(5,15,999)
-    maddevb_blkdev_put(bdev, mode);
+        maddevb_blkdev_put(bdev, mode);
 	#endif
-	#if LINUX_VERSION_CODE >= KERNEL_VERSION(6,6,0)
-    maddevb_blkdev_put(bdev, NULL);
+
+	#if (LINUX_VERSION_CODE >= KERNEL_VERSION(6,6,0)) && \
+	    (LINUX_VERSION_CODE <= KERNEL_VERSION(6,6,999))
+	    maddevb_blkdev_put(bdev, NULL);
+	#endif
+
+    #if (LINUX_VERSION_CODE >= KERNEL_VERSION(6,8,0)) && \
+	    (LINUX_VERSION_CODE <= KERNEL_VERSION(6,8,999))
+        maddevb_blkdev_put((struct bdev_handle *)bdev, mode);
+	#endif
+
+	#if (LINUX_VERSION_CODE >= KERNEL_VERSION(6,12,0)) && \
+	    (LINUX_VERSION_CODE <= KERNEL_VERSION(6,12,999))
+        maddevb_blkdev_put((struct file *)bdev, mode);
 	#endif
 
 	return 0;
 }
-
+//#endif //LINUX_VERSION_CODE <= KERNEL_VERSION(6,6,999)
+#endif //0
 //
 #if 0 //static void maddevb_init_queue(struct maddev_blk_io *pmdblkio,
 	                           struct maddevb_queue *pmdbq)
@@ -2147,7 +2181,7 @@ int maddevb_alloc_init_tag_set(struct maddev_blk_io *pmdblkio,
     int rc = 0;
    
 	PINFO("maddevb_alloc_init_tag_set... dev#=%u\n", pmaddev->devnum);
-	
+
 	memset(tgset, 0x00, sizeof(struct blk_mq_tag_set));
 	tgset->ops          = &maddevb_mq_ops;
 	tgset->nr_hw_queues = g_submit_queues;

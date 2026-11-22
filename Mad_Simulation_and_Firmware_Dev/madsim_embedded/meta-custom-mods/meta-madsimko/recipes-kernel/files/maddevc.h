@@ -44,6 +44,8 @@
 
 #define _CDEV_
 #define _KERNEL_MODULE_
+#define  MAD_NUM_MSI_IRQS  2
+//#define _MAD_SIMULATION_MODE_
 
 #include <linux/ioctl.h> /* needed for the _IOW etc stuff used later */
 #include <linux/device.h>
@@ -73,10 +75,10 @@
 #include <linux/kobject.h>
 #include <linux/sysfs.h>
 #include <asm/io.h>
+#include <asm-generic/io.h>
+#include <linux/io.h>
 //#include <asm/uaccess.h>	/* copy_*_user */
-//
-#define _MAD_SIMULATION_MODE_
-//
+
 #define  DRIVER_NAME   "maddevc.ko"
 #include "madbus.h"
 #include "maddevioctls.h"
@@ -84,6 +86,7 @@
 
 #define  MADDEVOBJNAME      "maddevc_objX"
 #define  MADDEVOBJNUMDX     11 //.......^
+#define  MAD_NUM_MSI_IRQS    2
 
 //Macros to help debugging
 //
@@ -105,8 +108,6 @@
 #define PINFOG(fmt, args...) /* nothing: it's a placeholder */
 #endif
 
-#define MADDEV_NBR_DEVS    MADBUS_NUMBER_SLOTS
-
 #define MAD_MAJOR_OBJECT_NAME     "maddevc_obj"
 
 /*
@@ -127,7 +128,9 @@ int maddevc_setup_cdev(void* pvoid, int indx);
 //#ifdef _DEVICE_DRIVER_MAIN_
 //static int maddev_setup_cdev(/*PMADDEVOBJ*/ void* pmaddev, int indx);
 //#endif
-
+//extern irqreturn_t maddevc_legacy_isr(int irq, void* dev_id);
+irqreturn_t maddevc_legacy_isr(int irq, void* dev_id);
+//irqreturn_t maddevc_msi_zero_isr(int irq, void* dev_id);
 irqreturn_t maddevc_msi_one_isr(int irq, void* dev_id);
 irqreturn_t maddevc_msi_two_isr(int irq, void* dev_id);
 irqreturn_t maddevc_msi_three_isr(int irq, void* dev_id);
@@ -136,91 +139,25 @@ irqreturn_t maddevc_msi_five_isr(int irq, void* dev_id);
 irqreturn_t maddevc_msi_six_isr(int irq, void* dev_id);
 irqreturn_t maddevc_msi_seven_isr(int irq, void* dev_id);
 irqreturn_t maddevc_msi_eight_isr(int irq, void* dev_id);
-
-//This is the common worker function for all (msi & legacy interrupt functions
-//void *dev_get_drvdata(const struct device *dev); void dev_set_drvdata(struct device *dev, void *data)
-static inline irqreturn_t maddevc_isr_worker_fn(int irq, void* dev_id, int msinum)
-{
-    PMADDEVOBJ pmaddev = dev_id;
-	__iomem MADREGS *pmadregs;
-	U32 flags1 = 0;
-	u32 IntID = 0;
-    u32 Control = 0;
-    int devnum = 0;
-
-    ASSERT((int)(pmaddev != NULL));
-    pmadregs = pmaddev->pDevBase;
-    devnum = pmaddev->devnum;
- 
-    maddev_acquire_lock_disable_ints(&pmaddev->devlock, &flags1);
-    IntID = ioread32(&pmadregs->IntID);
-    Control = ioread32(&pmadregs->Control);
-
-    PINFO("maddevc_isr... dev#=%d pmaddev=%px irq=%d msinum=%d IntID=x%X Control=x%X\n",
-          (int)devnum, pmaddev, irq, msinum, 
-          (uint32_t)IntID, (uint32_t)Control);
- 
-    //Save the device register state for the DPC
-	memcpy_fromio((PMADREGS)&pmaddev->IntRegState, pmadregs, MADREGS_BASE_SIZE);
-
-    //Disable interrupts on this device
-    iowrite32(MAD_ALL_INTS_DISABLED, &pmadregs->IntEnable);
-    iowrite32(0, &pmadregs->MesgID);
-
-    if (IntID == (u32)MAD_ALL_INTS_CLEARED)
-        {   //This is not our IRQ
-        maddev_enable_ints_release_lock(&pmaddev->devlock, &flags1);
-
-        PERR("maddevc_isr... invalid int recv'd: dev#=%d IntID=x%X rc=%d\n",
-             (int)pmaddev->devnum, IntID, IRQ_NONE);
-    	return IRQ_NONE;
-        }
-
-    if (IntID == (u32)MAD_INT_INVALID_BYTEMODE_MASK)//Any / all undefined int conditions
-        {
-        maddev_enable_ints_release_lock(&pmaddev->devlock, &flags1);
-
-        PERR("maddevc_isr... undefined int recv'd: dev#=%d IntID=x%X rc=%d\n",
-             (int)pmaddev->devnum, IntID, IRQ_HANDLED);
-    	return IRQ_HANDLED;
-        }
-
-    #ifdef _MAD_SIMULATION_MODE_ 
-    //Release the spinlock *NOT* at device-irql BEFORE enqueueing the DPC
-    maddev_enable_ints_release_lock(&pmaddev->devlock, &flags1);
-    #endif
-
-    /* Schedule the DPC handler */
-    pmaddev->dpctask.data = devnum;
-    BUG_ON(pmaddev->dpctask.func == NULL);
-    tasklet_hi_schedule(&pmaddev->dpctask);
-
-    #ifndef _MAD_SIMULATION_MODE_
-    //With real hardware release the spinlock at device-irql AFTER enqueueing the DPC
-    maddev_enable_ints_release_lock(&pmaddev->devlock, flags1);
-    #endif
-
-    PINFO("maddevc_isr... normal exit: dev#=%d IntID=x%X rc=%d\n",
-           (int)pmaddev->devnum, IntID, IRQ_HANDLED);
-
-	return IRQ_HANDLED;
-}
+irqreturn_t maddevc_isr_worker_fn(int irq, void* dev_id, int msinum);
 
 long maddevc_ioctl(struct file *filp, unsigned int cmd, unsigned long arg);
-extern irqreturn_t maddevc_legacy_isr(int irq, void* dev_id);
-irqreturn_t maddevc_legacy_isr(int irq, void* dev_id);
 //void maddevc_dpc(struct work_struct *work);
 extern void maddevc_dpctask(ulong indx);
 void maddev_complete_io(struct work_struct *work);
-extern ssize_t maddev_read_bufrd(struct file *fp, char __user *usrbufr,
+extern ssize_t maddevc_read_bufrd(struct file *fp, char __user *usrbufr,
                                  size_t count, loff_t *f_pos);
-ssize_t maddev_write_bufrd(struct file *filp, const char __user *buf,
+ssize_t maddevc_write_bufrd(struct file *filp, const char __user *buf,
                            size_t count, loff_t *f_pos);
 
-extern ssize_t maddev_queued_read(struct kiocb *pkiocb, struct iov_iter *piov);
-extern ssize_t maddev_queued_write(struct kiocb *pkiocb, struct iov_iter *piov);
+extern ssize_t maddevc_queued_read(struct kiocb *pkiocb, struct iov_iter *piov);
+extern ssize_t maddevc_queued_write(struct kiocb *pkiocb, struct iov_iter *piov);
 void maddev_dpcwork_rd(struct work_struct *work);
 void maddev_dpcwork_wr(struct work_struct *work);
+
+int maddevc_alloc_xfer_memory(struct mad_dev_obj *pmaddev, 
+                              enum dma_data_direction dmadir);
+int maddevc_free_xfer_memory(struct mad_dev_obj *pmaddev);
 
 #ifdef _MAD_SIMULATION_MODE_
 //Alias the pci functions to the simulator replacements

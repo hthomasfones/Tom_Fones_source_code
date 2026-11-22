@@ -34,6 +34,7 @@
 #include "maddevb.h"		/* local definitions */
 
 extern struct mad_dev_obj *mad_dev_objects;
+extern resource_size_t maddev_storage_size;
 
 //static u8   IoDataRd[MAD_UNITIO_SIZE_BYTES * (1 << MAD_BUFRD_IO_COUNT_BITS)];
 //static u8   IoDataWr[MAD_UNITIO_SIZE_BYTES * (1 << MAD_BUFRD_IO_COUNT_BITS)];
@@ -174,24 +175,21 @@ int maddevb_ioctl(struct block_device* bdev, fmode_t mode,
 	if ((_IOC_TYPE(cmd) != MADDEV_IOCTL_MAGIC)  ||
         (_IOC_NR(cmd) > MADDEV_IOCTL_MAX_NBR))
 	    {
-        PWARN("maddevb_ioctl... dev#=%d cmd=x%X rc=-EACCES\n", 
-              (int)pmaddev->devnum, (unsigned)cmd);
-		retval = -EACCES;
+        retval = -ENOSYS;
 		goto pmdblkio_ioctl_end;
 	    }
 
     err = !access_ok((void __user *)arg, _IOC_SIZE(cmd));
 	if (err)
 	    {
-        PERR( "maddevb_ioctl... dev#=%d rc=-EINVAL\n", (int)pmaddev->devnum);
-		retval = -EINVAL;
-		goto pmdblkio_ioctl_end;
+   		retval = -EINVAL;
+ 		goto pmdblkio_ioctl_end;
 	    }
  
     //If the ioctl queue is not free we return
     if (pmaddev->ioctl_f != eIoReset)
         {
-        retval = -EAGAIN;
+        retval = -EBUSY;
 		goto pmdblkio_ioctl_end;
         }
 
@@ -199,9 +197,10 @@ int maddevb_ioctl(struct block_device* bdev, fmode_t mode,
 	    {
 	    case MADDEV_IOCTL_INIT: //Initialize the device in a standard way
 	    	PINFO("maddevb_ioctl: MADDEV_IOCTL_INIT\n");
-            maddev_acquire_lock_disable_ints(&pmaddev->devlock, &flags1);
-            memcpy_toio(&gMadRegsRst, pmadregs, sizeof(MADREGS)); //Hard-coded init values
-            maddev_enable_ints_release_lock(&pmaddev->devlock, &flags1);
+            //maddev_acquire_lock_disable_ints(&pmaddev->devlock, &flags1);
+            //memcpy_toio(&gMadRegsRst, pmadregs, sizeof(MADREGS)); //Hard-coded init values
+            //maddev_enable_ints_release_lock(&pmaddev->devlock, &flags1);
+            retval = -ENOSYS;
             break;
 
 	    case MADDEV_IOCTL_RESET: //Reset all index registers
@@ -211,12 +210,13 @@ int maddevb_ioctl(struct block_device* bdev, fmode_t mode,
 	    	iowrite32(0, &pmadregs->ByteIndxWr);
 	    	iowrite32(0, &pmadregs->CacheIndxRd);
 	    	iowrite32(0, &pmadregs->CacheIndxWr);
+            iowrite32(0, &pmadregs->Control);
 	    	iowrite32(MAD_STATUS_CACHE_INIT_MASK, &pmadregs->Status);
             maddev_enable_ints_release_lock(&pmaddev->devlock, &flags1);
             break;
 
 	    default:
-		    retval = -EINVAL;
+		    retval = -ENOSYS;
 	    } /* */
 
 pmdblkio_ioctl_end:;		
@@ -324,7 +324,7 @@ maddevb_direct_io(struct file *filp, const char __user *usrbufr,
 		  (int)pmaddev->devnum, filp, (long int)offset, 
           (long int)sector, (long int)count);
 
-    if (((U32)count + offset) >= MAD_DEVICE_DATA_SIZE)
+    if (((U32)count + offset) >= maddev_storage_size)
         {return lrc;}
 
     //If the io queue is not free we return
@@ -382,7 +382,7 @@ int maddevb_init_sglist_io(PMADDEVOBJ pmaddev, struct scatterlist *sglist,
                    (MAD_INT_STATUS_ALERT_BIT | MAD_INT_DMA_INPUT_BIT);
     //
     U32    DevDataOfst = (tsector * MAD_SECTOR_SIZE);
-    U32    DmaCntl   = (bH2D) ? (MAD_DMA_CNTL_INIT | MAD_DMA_CNTL_H2D) :
+    U32    DmaCntl   = (bH2D) ? (MAD_DMA_CNTL_INIT | MAD_DMA_CNTL_H2D_BIT) :
                                  MAD_DMA_CNTL_INIT;
     U32    CntlReg   = MAD_CONTROL_CHAINED_DMA_BIT;
     U32    flags1    = 0; 
@@ -410,7 +410,7 @@ int maddevb_init_sglist_io(PMADDEVOBJ pmaddev, struct scatterlist *sglist,
         // because we treat the chained list as a linked-list to be proper 
         if (CDPP != MAD_DMA_CDPP_END)
             {
-            DevDataOfst += psgle->length;
+            DevDataOfst += sg_dma_len(psgle); //psgle->length;
             pHwSgle = Next_HWSGLE(pHwSgle, CDPP);
             psgle++;
             }
@@ -465,25 +465,34 @@ irqreturn_t maddevb_isr_worker_fn(int irq, void* pdevobj, int msinum)
 {
     PMADDEVOBJ pmaddev = (PMADDEVOBJ)pdevobj;
 	__iomem MADREGS  *pmadregs = pmaddev->pDevBase;
-    U32 devnum = pmadregs->Devnum;
+    U32 devnum = ioread32(&pmadregs->Devnum);
 	//
 	U32 flags1 = 0;
 
+    if (devnum == 0)
+        {
+        PINFO("maddevb_isr... spurious interrupt!... dev#=%d pmaddev=%px irq=%d msi=%d\n",
+              (int)devnum, pmaddev, irq, msinum);
+        return IRQ_HANDLED;
+        }
+
     maddev_acquire_lock_disable_ints(&pmaddev->devlock, &flags1);
-    u32 IntID = ioread32(&pmadregs->IntID);
-    u32 Control = ioread32(&pmadregs->Control);
+    u32 MesgId    = ioread32(&pmadregs->MesgID);
+    u32 IntEnable = ioread32(&pmadregs->IntEnable);
+    u32 IntID     = ioread32(&pmadregs->IntID);
+    u32 Control   = ioread32(&pmadregs->Control);
+    u32 Status    = ioread32(&pmadregs->Status);
 
-    PINFO("maddevb_isr... dev#=%d pmaddev=%px irq=%d msinum=%d IntID=x%x Control=x%x\n",
-          (int)devnum, pmaddev, irq, msinum, IntID, Control);
-
-    //Disable interrupts on this device
-    iowrite32(MAD_ALL_INTS_DISABLED, &pmadregs->IntEnable);
-    iowrite32(0, &pmadregs->MesgID);
+    PINFO("maddevb_isr... \ndev#=%d pmaddev=%px irq=%d msinum=%d Mesgid=x%x IntEnable=x%x IntID=x%x Control=x%x Status=x%x\n",
+          (int)devnum, pmaddev, irq, msinum, MesgId, IntEnable, IntID, Control, Status);
 
     //Copy the device register state for the DPC
     memcpy_fromio(&pmaddev->IntRegState, pmadregs, MADREGS_BASE_SIZE);
-
-    IntID = ioread32(&pmadregs->IntID);
+   
+    //Disable interrupts on this device
+    iowrite32(MAD_ALL_INTS_DISABLED, &pmadregs->IntEnable);
+    iowrite32(0, &pmadregs->MesgID);
+    //IntID = ioread32(&pmadregs->IntID);
     if (IntID == (u32)MAD_ALL_INTS_CLEARED)
         {   //This is not our IRQ
         maddev_enable_ints_release_lock(&pmaddev->devlock, &flags1);
@@ -493,12 +502,21 @@ irqreturn_t maddevb_isr_worker_fn(int irq, void* pdevobj, int msinum)
     	return IRQ_NONE;
         }
 
-    if (IntID == (u32)MAD_INT_INVALID_BYTEMODE_MASK)//Any / all undefined int conditions
+    if ((IntID & (u32)MAD_INT_ALL_INVALID_MASK) != 0)//Any undefined int conditions
         {
         maddev_enable_ints_release_lock(&pmaddev->devlock, &flags1);
 
         PERR("maddevb_isr... undefined int-id from device: dev#=%d IntID=x%x\n",
              (int)devnum, (uint32_t)IntID);
+    	return IRQ_HANDLED;
+        }
+
+    if ((IntID & IntEnable) == 0) //Int Id doesn't match anything expected
+        {
+        maddev_enable_ints_release_lock(&pmaddev->devlock, &flags1);
+
+        PERR("maddevb_isr... not enabled int-id from device: dev#=%d IntEnable=x%x IntID=x%x\n",
+             (int)devnum, IntEnable, (uint32_t)IntID);
     	return IRQ_HANDLED;
         }
 
@@ -514,7 +532,7 @@ irqreturn_t maddevb_isr_worker_fn(int irq, void* pdevobj, int msinum)
 
     #ifndef _MAD_SIMULATION_MODE_ //(real hardware)
     //With real hardware release the spinlock at device-irql  AFTER enqueueing the DPC
-    maddev_enable_ints_release_lock(&pmaddev->devlock, flags1);
+    maddev_enable_ints_release_lock(&pmaddev->devlock, &flags1);
     #endif
 
     PINFO("maddevb_isr... normal exit: dev#=%d IntID=x%x irq_ok=%d\n",
@@ -579,7 +597,7 @@ void maddevb_dpctask(ulong indx)
 {
 	PMADDEVOBJ  pmaddev = 
                 (PMADDEVOBJ)((u8*)mad_dev_objects + (MADDEV_UNIT_SIZE * indx));  
-	__iomem MADREGS  *pmadregs   = pmaddev->pDevBase;
+	//__iomem MADREGS  *pmadregs   = pmaddev->pDevBase;
     PMADREGS    pIntState = (PMADREGS)&pmaddev->IntRegState;
 	u32 IntID     = pIntState->IntID;
 	u32 Status    = pIntState->Status & MAD_STATUS_ERROR_MASK;
@@ -595,7 +613,7 @@ void maddevb_dpctask(ulong indx)
                                 (PMADREGS)&pmaddev->IntRegState);
 
     if ((IntID & MAD_INT_ALL_VALID_MASK) != 0)
-        maddev_reset_io_registers(pmadregs, &pmaddev->devlock);
+        maddev_reset_io_registers(pmaddev, &pmaddev->devlock);
 
     if ((IntID & MAD_INT_DMA_INPUT_BIT) || (IntID & MAD_INT_DMA_OUTPUT_BIT))
         {
@@ -608,7 +626,7 @@ void maddevb_dpctask(ulong indx)
             {
             PWARN("maddevb_dpc... dev#=%d Int unexpected! ioctl_f=%u\n",
                   (int)pmaddev->devnum, (uint32_t)pmaddev->ioctl_f);
-            ASSERT((int)false);
+            //ASSERT((int)false);
             }
         return;
         }

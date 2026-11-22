@@ -40,6 +40,7 @@
 /*******************************************************************************/
 
 #define _KERNEL_MODULE_
+#include <linux/version.h>
 #include <linux/kconfig.h>
 #include <linux/version.h>
 #include <linux/module.h>
@@ -62,7 +63,13 @@
 #include <asm/page.h>
 #include <linux/types.h>
 #include <linux/byteorder/generic.h>   // cpu_to_le16/32/64
-#include <asm/unaligned.h>             // put_unaligned_leXX	
+
+//#include <asm/unaligned.h>   // put_unaligned_leXX	
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(6, 12, 0)
+    #include <linux/unaligned.h>
+#else
+    #include <asm/unaligned.h>
+#endif
 #include <linux/of.h>
 #include <linux/of_device.h>
 #include <linux/of_address.h>
@@ -72,9 +79,9 @@
 
 #ifdef _SIM_DRIVER_
 #define DRIVER_NAME "madbus.ko"
+#define _MAD_SIMULATION_MODE_
 #endif
 
-#define _MAD_SIMULATION_MODE_
 #include "maddefs.h"
 #include "madkonsts.h"
 #include "madbusioctls.h"
@@ -131,11 +138,16 @@ struct madbus_object
     dma_addr_t  hDMA;
 	phys_addr_t  MadDevPA;
     __iomem MADREGS  *pmadregs; 
+
+    resource_size_t BarStart[MAD_NUM_PCI_BARS];
+    resource_size_t BarLen[MAD_NUM_PCI_BARS];
+    unsigned long   BarFlags[MAD_NUM_PCI_BARS];
+ 
     struct      pci_slot pciSlot;
     //
     void*          isr_devobj;
-    irq_handler_t  isrfn[MAD_NUM_MSI_IRQS+1];
-    int            irq[MAD_NUM_MSI_IRQS+1];
+    irq_handler_t  isrfn[MAD_MAX_MSI_IRQS+1];
+    int            irq[MAD_MAX_MSI_IRQS+1];
 
     u32        bHP;
     //The device to be exposed in SysFs
@@ -166,11 +178,11 @@ extern void unregister_mad_device(struct madbus_object *);
 extern int madbus_create_thread(PMADBUSOBJ pmadbusobj);
 extern int madbus_dev_thread(void* pvoid);
 extern int madbus_free_device_memory(PMADBUSOBJ pmadbusobj);
-void mbdt_process_bufrd_io(PMADBUSOBJ pmadbusobj, bool write, u32 msidx);
+void mbdt_process_bufrd_io(PMADBUSOBJ pmadbusobj, bool msi, bool write, u32 msidx);
 void mbdt_process_cache_io(PMADBUSOBJ pmadbusobj, bool write, u32 msidx);
 void mbdt_process_align_cache(PMADBUSOBJ pmadbusobj, bool write, u32 msidx);
-void mbdt_process_dma_io(PMADBUSOBJ pmadbusobj, bool write, u32 msidx);
-void mbdt_process_sgdma(PMADREGS pmaddevice, bool bWrite);
+void mbdt_process_dma_io(PMADBUSOBJ pmadbusobj, bool msi, bool write, u32 msidx);
+void mbdt_process_sgdma(PMADREGS pmaddevice, bool msi, bool bWrite);
 //
 void madsim_complete_simulated_io(void* vpmadbusobj, __iomem MADREGS *pmadregs);
 void madsim_complete_xfer_one_dma_element(PMADBUSOBJ pmadbusobj, 

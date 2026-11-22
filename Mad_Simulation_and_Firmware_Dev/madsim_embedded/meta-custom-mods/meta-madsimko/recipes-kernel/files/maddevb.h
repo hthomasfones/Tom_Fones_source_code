@@ -44,10 +44,12 @@
 
 #define _BLOCKIO_
 #define _KERNEL_MODULE_
-#define _MAD_SIMULATION_MODE_
+//#define _MAD_SIMULATION_MODE_
+#define  MAD_NUM_MSI_IRQS    8
 
 #include <linux/ioctl.h> /* needed for the _IOW etc stuff used later */
 #include <linux/device.h>
+#include <linux/delay.h>
 #include <linux/module.h>
 #include <linux/moduleparam.h>
 #include <linux/init.h>
@@ -100,6 +102,8 @@
 #include <linux/cdrom.h>
 //
 #include <asm/io.h>
+#include <asm-generic/io.h>
+#include <linux/io.h>
 
 #ifndef blk_opf_t
     typedef __u32 blk_opf_t;
@@ -137,7 +141,6 @@
 #define MAD_MAJOR_DEVICE_NAME     "maddevb"
 #define MAD_MAJOR_OBJECT_NAME     "maddevb_obj"
 
-#define MADDEV_NBR_DEVS         MADBUS_NUMBER_SLOTS
 #define MADDEVB_NUM_SUBMIT_QUEUES 1
 #define MADDEVB_DISK_SIZE       MAD_DEVICE_DATA_SIZE
 #define MADDEVB_IO_TIMEOUT_MILLI_SECS 1
@@ -281,6 +284,9 @@ struct maddev_blk_dev
 	char disk_name[DISK_NAME_LEN];
 	struct gendisk *gdisk;
 	struct block_device *bdev;
+	//#if (LINUX_VERSION_CODE >= KERNEL_VERSION(6,8,0))
+    //    struct bdev_handle  *hbdev;					
+    //#endif
 	struct config_item item;
 	struct radix_tree_root data; /* data stored in the disk */
 	struct radix_tree_root cache; /* disk cache data */
@@ -327,14 +333,15 @@ static inline u64 mb_per_tick(int mbps)
 /* ---------- request timeout op signature ---------- */
 /* Pre-6.12: timeout(struct request *) 
  * 6.12+:    timeout(struct request *, bool reserved) */
-#if LINUX_VERSION_CODE < KERNEL_VERSION(6,12,0)
+//#if LINUX_VERSION_CODE < KERNEL_VERSION(6,12,0)
     #define MADDEV_TIMEOUT_DECL(name) enum blk_eh_timer_return name(struct request *rq)
     #define MADDEV_TIMEOUT_FIELD(name) .timeout = name
-#else
-    #define MADDEV_TIMEOUT_DECL(name) enum blk_eh_timer_return name(struct request *rq, bool reserved)
-    #define MADDEV_TIMEOUT_FIELD(name) .timeout = name
-#endif
+//#else
+//    #define MADDEV_TIMEOUT_DECL(name) enum blk_eh_timer_return name(struct request *rq, bool reserved)
+//    #define MADDEV_TIMEOUT_FIELD(name) .timeout = name
+//#endif
 
+#if 0
 /* ---------- open/release bdev ops prototypes ---------- */
 /* Older: int (*open)(struct block_device*, fmode_t);
  * 6.12+: int (*open)(struct gendisk*, blk_mode_t) and
@@ -377,53 +384,130 @@ static inline u64 mb_per_tick(int mbps)
 //    #define mad_queue_flag_clear_add_random(q)  do { } while (0)
 //    #define mad_queue_flag_set_discard(q)       do { } while (0)
 //#endif
-
+#endif 
 /* ---------- blk_mq_alloc_disk macro args changed ---------- */
 /* Newer: blk_mq_alloc_disk(tag_set, limits, queuedata) (macro) */
-//#if LINUX_VERSION_CODE < KERNEL_VERSION(6,12,0)
-//static inline struct gendisk *
-//maddevb_blk_mq_alloc_disk(struct blk_mq_tag_set *set, void *queuedata)
-//{
-//	struct gendisk *gd = blk_mq_alloc_disk(set, queuedata);
-//	return gd;
-//}
-//#else
+
 static inline struct gendisk *
-maddevb_blk_mq_alloc_disk(struct blk_mq_tag_set *set, struct 
-	                      request_queue *q, void *queuedata)
+maddevb_blk_mq_alloc_disk(struct blk_mq_tag_set *set, 
+	                      struct queue_limits* qlimits, void *queuedata)
 {
-	#if LINUX_VERSION_CODE <= KERNEL_VERSION(5,15,999)
-	struct gendisk *gd = blk_mq_alloc_disk(set, &q->limits, queuedata);
-	#endif
-	#if LINUX_VERSION_CODE >= KERNEL_VERSION(6,6,0)
-	struct gendisk *gd = blk_mq_alloc_disk(set, queuedata);
+	struct gendisk *gdisk = NULL;
+
+	#if (LINUX_VERSION_CODE >= KERNEL_VERSION(5,15,0)) && \
+        (LINUX_VERSION_CODE <= KERNEL_VERSION(5,15,999))
+	    gdisk = blk_mq_alloc_disk((set), (queuedata));
 	#endif
 
-	return gd;
+	#if (LINUX_VERSION_CODE >= KERNEL_VERSION(6,6,0)) && \
+	    (LINUX_VERSION_CODE <= KERNEL_VERSION(6,8,999))
+	    gdisk = blk_mq_alloc_disk((set), (queuedata));
+	#endif
+
+    #if (LINUX_VERSION_CODE >= KERNEL_VERSION(6,12,0)) && \
+        (LINUX_VERSION_CODE <= KERNEL_VERSION(6,12,999))
+		
+	struct maddev_blk_dev *pmdblkdev = (struct maddev_blk_dev *)queuedata;
+    qlimits->logical_block_size  = pmdblkdev->blocksize;
+    qlimits->physical_block_size = pmdblkdev->blocksize;
+    qlimits->max_hw_sectors      = MAD_SGDMA_MAX_SECTORS;
+    qlimits->max_segments        = MAD_SGDMA_MAX_LIST_ENTRYS;
+    qlimits->max_segment_size    = PAGE_SIZE;
+    qlimits->seg_boundary_mask   = PAGE_SIZE - 1;
+    qlimits->virt_boundary_mask  = PAGE_SIZE - 1;
+    qlimits->io_min              = MAD_SECTOR_SIZE;
+    qlimits->io_opt              = PAGE_SIZE;
+    gdisk = blk_mq_alloc_disk((set), (qlimits), (queuedata));
+	#endif
+
+	return gdisk;
 }
-//#endif
 
 /* ---------- blkdev_get_by_dev / blkdev_put replaced ---------- */
-#if LINUX_VERSION_CODE <= KERNEL_VERSION(5,15,999)
+#if (LINUX_VERSION_CODE >= KERNEL_VERSION(5,15,0)) && \
+    (LINUX_VERSION_CODE <= KERNEL_VERSION(5,15,999))
     #define maddevb_blkdev_get_by_dev(dev, mode, holder) \
 	                blkdev_get_by_dev((dev), (mode), NULL)
-    #define maddevb_blkdev_put(bdev, mode)        blkdev_put((bdev), (mode))
-#else
-//# include <linux/blkdev.h>
+    #define maddevb_blkdev_put(bdev, mode)  
+	                blkdev_put((bdev), (mode))
+#endif
+
+#if (LINUX_VERSION_CODE >= KERNEL_VERSION(6,6,0)) && \
+    (LINUX_VERSION_CODE <= KERNEL_VERSION(6,6,999))
+//#include <linux/blkdev.h>
 static inline struct block_device *
 maddevb_blkdev_get_by_dev(dev_t dev, blk_mode_t mode,  void* holder)
 {
 	/* No holder ops -> NULL is fine if your driver doesn’t need one */
-	//return bdev_open_by_dev(dev, mode, NULL, NULL);
-	//struct file *filp = bdev_file_open_by_dev(dev, mode, NULL, NULL);
-    struct bdev_handle *hbdev = bdev_open_by_dev(dev, mode, holder, NULL);
-	if (hbdev == NULL)
-		return NULL;
-    else
-	    return hbdev->bdev;
+	//struct block_device *blkdev_get_by_dev(dev_t dev, blk_mode_t mode, void *holder,
+	//	const struct blk_holder_ops *hops);
+    return blkdev_get_by_dev(dev, mode, holder, NULL);
 }
 #define maddevb_blkdev_put(bdev, holder) blkdev_put(bdev, holder)
 #endif
+
+#if (LINUX_VERSION_CODE >= KERNEL_VERSION(6,8,0)) && \
+    (LINUX_VERSION_CODE <= KERNEL_VERSION(6,8,999))
+static inline struct block_device *
+maddevb_blkdev_get_by_dev(dev_t dev, fmode_t mode, void *holder)
+{
+    struct block_device *bdev = NULL;
+	struct bdev_handle  *hbdev = NULL;
+    
+    hbdev = bdev_open_by_dev(dev, mode, holder, NULL);
+	if (IS_ERR(hbdev))
+        return ERR_CAST(hbdev);
+
+    bdev = hbdev->bdev;
+    if (!bdev) 
+	    {
+        bdev_release(hbdev);
+        return ERR_PTR(-ENODEV);
+        }
+
+    return bdev;
+}
+
+static inline void maddevb_blkdev_put(struct bdev_handle *hbdev, fmode_t mode)
+{
+	bdev_release(hbdev);
+}
+#endif
+
+#if (LINUX_VERSION_CODE >= KERNEL_VERSION(6,12,0)) && \
+    (LINUX_VERSION_CODE <= KERNEL_VERSION(6,12,999))
+static inline struct block_device *
+maddevb_blkdev_get_by_dev(dev_t dev, fmode_t mode, void *holder)
+{
+    struct block_device *bdev = NULL;
+    struct file *bdev_file;
+
+    bdev_file = bdev_file_open_by_dev(dev, mode, holder, NULL);
+    if (IS_ERR(bdev_file))
+        return ERR_CAST(bdev_file);
+
+    bdev = file_bdev(bdev_file);
+    if (!bdev)
+        return ERR_PTR(-ENODEV);
+
+    return (struct block_device *)bdev_file;
+}
+
+static inline void maddevb_blkdev_put(struct file *bdev_file, fmode_t mode)
+{
+	fput(bdev_file);
+}
+#endif
+
+static inline bool maddevb_blk_queue_write_cache(struct request_queue *q)
+{
+    #if (LINUX_VERSION_CODE >= KERNEL_VERSION(6,12,0))
+         return blk_queue_write_cache(q);
+	#else
+         blk_queue_write_cache(q , true, true);
+		 return true;
+	#endif	 
+}
 ///////////////////////////////////////////////////////////////////////////////
 
 int maddevb_init_module(void);
@@ -590,9 +674,9 @@ void maddevb_swap_slot_free_notify(struct block_device* bdev,
                                           unsigned long offset);
 //static int maddevb_zone_report(struct gendisk *disk, sector_t sector,
 //		                       struct blk_zone *zones, unsigned int *nr_zones);
-int maddevb_zone_report(struct gendisk *disk, sector_t sector,
-		                       /*struct blk_zone *zones,*/ 
-							   unsigned int nr_zones, report_zones_cb cb, void* data);
+//int maddevb_zone_report(struct gendisk *disk, sector_t sector,
+//		                       /*struct blk_zone *zones,*/ 
+//							   unsigned int nr_zones, report_zones_cb cb, void* data);
 extern irqreturn_t maddevb_legacy_isr(int irq, void* dev_id);
 
 //void maddevb_dpc(struct work_struct *work);

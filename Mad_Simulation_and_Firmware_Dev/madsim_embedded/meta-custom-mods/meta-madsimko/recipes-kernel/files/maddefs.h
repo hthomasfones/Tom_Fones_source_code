@@ -44,8 +44,8 @@
 #define LINUX_MAJOR_DEV_FLOPPY_DISK  2
 #define LINUX_LAB_RESERVED_BASE    240
 #define MADDEV_MAJOR_BUS       LINUX_LAB_RESERVED_BASE    
-#define MADDEV_MAJOR_CHARDEV   (LINUX_LAB_RESERVED_BASE+1)
-#define MADDEV_MAJOR_BLOCKDEV  (LINUX_LAB_RESERVED_BASE+2)
+#define MADDEV_MAJOR_CHARDEV   0x1FF //(LINUX_LAB_RESERVED_BASE+1)
+#define MADDEV_MAJOR_BLOCKDEV  (MADDEV_MAJOR_CHARDEV-1) //(LINUX_LAB_RESERVED_BASE+2)
 //
 #define  MAD_PCI_BASE_DEVICE_ID      0x1001
 #define  MAD_PCI_CHAR_DEVICE_ID      MAD_PCI_BASE_DEVICE_ID
@@ -56,7 +56,9 @@
 #define  MAD_PCI_BLOCK_MSI_DEVICE_ID (MAD_PCI_BLOCK_INT_DEVICE_ID+1)
 #define  MAD_PCI_MAX_DEVICE_ID       MAD_PCI_BLOCK_MSI_DEVICE_ID
 //
-#define  MAD_NUM_MSI_IRQS             8
+////#define  MAD_NUM_MSI_IRQS  8 //Driver-specific
+#define  MAD_MAX_MSI_IRQS             8
+#define  MAD_NUM_PCI_BARS             3 //Bars 0,2,4:Registers,Cache region,Data Region   
 //
 #define  MAD_NO_VENDOR_DEVID_MATCH   -ECONNREFUSED
 
@@ -64,6 +66,11 @@
 #define  MAD_PCI_VENDOR_OFFSET   (MAD_PCI_CFG_SPACE_SIZE / 2) // 1K
 
 #define  MADBUS_NUMBER_SLOTS     3
+#ifdef _MAD_SIMULATION_MODE_
+    #define MADDEV_NBR_DEVS    MADBUS_NUMBER_SLOTS
+#else
+    #define MADDEV_NBR_DEVS   0 //No static devices in real-mode
+#endif
 
 #define MAD_KMALLOC_FLAGS          GFP_KERNEL  
 #define MAD_DEVICE_KMALLOC_FLAGS   GFP_DMA32
@@ -92,6 +99,15 @@ typedef U64 ULONG64;
 
 typedef unsigned long ulong; //Distinct from ULONG
 
+#if defined(CONFIG_X86_64)
+#ifndef iowrite64
+    #define iowrite64 writeq
+#endif
+#ifndef ioread64
+    #define ioread64 readq
+#endif
+#endif
+
 #ifndef PAGE_SIZE
 #define PAGE_SIZE 4096
 #endif
@@ -103,7 +119,8 @@ typedef unsigned long ulong; //Distinct from ULONG
 #define WARN_ON_MACRO(x)     \
         do {                 \
            if (unlikely(x))  \
-               {pr_warn("WARN_ON triggered at %s:%d", __FILE__, __LINE__); dump_stack(); BUG();} \
+               /*{pr_warn("WARN_ON triggered at %s:%d", __FILE__, __LINE__); dump_stack(); BUG();}*/ \
+               {pr_warn("WARN_ON triggered at %s:%d", __FILE__, __LINE__); dump_stack();} \
            } while (0)
 
 //Configuration-Property definitions ............................................
@@ -142,7 +159,7 @@ typedef enum {eNOP=0, eBufrdRd, eBufrdWr, eLoadRdCache, eFlushWrCache,
 //General MACRO definitions .................................................................
 //
 #define ASSERT(x) if (!x)  \
-        {printk(KERN_WARNING "ASSERT *!* %s, %d\n",__FILE__,__LINE__); WARN_ON(1);}    
+        {printk(KERN_WARNING "ASSERT *!* %s, %d\n",__FILE__,__LINE__); WARN_ON_MACRO(1);}    
          //dump_stack();   
          //WARN_ON_MACRO(1);}
 
@@ -256,6 +273,7 @@ static inline bool kaddr_readable(const void *addr, size_t len)
 #define    MAD_DMA_MILLIWATTS_PER_XFER_UNIT  500 
 #define    MAD_MILLIWATTS_PER_IDLE_SECOND    100
 
+#define MAD_IO_TIMEOUT  3000
 //#define IO_TIMER
 #ifdef IO_TIMER
     #define READTIMEOUT       30 //* Seconds
@@ -270,16 +288,123 @@ static inline bool kaddr_readable(const void *addr, size_t len)
 //
 #define XOR_REGBITS_SET_BY_DEVICE 
 
+//#define NUM_BASE_MADREGS         22  //Number of ULONGs
+//#define MADREGS_BASE_SIZE        (NUM_BASE_MADREGS * sizeof(ULONG))
+
+//Configuration Mngt parameters
+//
+#define MAD_DFLT_DEVICE_IRQL        9
+#define MAD_DFLT_IDT_BASE_INDX      0x40 
+#define MAD_DFLT_AFFINITY_ON        1 
+#define MAD_DFLT_NUM_FILTERS        0
+#define MAD_DFLT_DMA_ENABLED        FALSE 
+#define MADDEV_LOW_PHYS_ADDR        {0, 0}
+#define MADDEV_HIGH_PHYS_ADDR       {0xFFFF0000, 0} //Highest 32-bit page
+#define MAD_MAX_DEVICES             9  // 1..9 = SerialNo: (One-digit name suffix may need enhancement)
+#define MADDEV_TOTL_CM_RESOURCES    4  // Device registers memory(IoPort), Int Parms, PIO read memory, PIO write memory  
+
+#define LINUX_LOGICAL_SECTOR_SIZE   512
+//* Device Memory extents & configuration 
+#ifdef SECTOR_SHIFT //Linux block-dev defined                
+       #define MAD_SECTOR_SHIFT     SECTOR_SHIFT
+#else
+       #define MAD_SECTOR_SHIFT     9 //512 bytes
+#endif
+
+#define MAD_SECTOR_SIZE              (1 << MAD_SECTOR_SHIFT)
+#define MAD_SECTORS_PER_PAGE         (LINUX_PAGE_SIZE / MAD_SECTOR_SIZE)
+
+//These order constants are powers of two number of pages allocated by the simulator
+#define MAD_PAGE_ORDER_KMALLOC_BYTES 9  //kmalloc limit 2MB ( 2^9)
+#define MAD_PAGE_ORDER_ALLOC_PAGES   (MAD_PAGE_ORDER_KMALLOC_BYTES+1) //alloc_pages limit 4MB  
+                                         
+//Contiguous Memory Allocator: requires a kernel build enabling CMA - see the readme.txt
+#define MAD_PAGE_ORDER_CMA_ALLOC     (MAD_PAGE_ORDER_ALLOC_PAGES+1) //Contiguous Memory Allocator... 8MB+ 
+#define MAD_PAGE_ORDER_DTB_ALLOC_SHARED (MAD_PAGE_ORDER_CMA_ALLOC+1) //CMA of Device-Tree reserved memory 16MB
+#define MAD_PAGE_ORDER_DTB_ALLOC_PRIV  (MAD_PAGE_ORDER_DTB_ALLOC_SHARED+1) //CMA of Device-Tree reserved memory 32MB
+
+//Rebuild EVERYTHING when changing this parameter... the test apps must mmap & munmap properly
+#define MAD_PAGE_ORDER_XALLOC        MAD_PAGE_ORDER_DTB_ALLOC_PRIV
+
+//Real device barx sizes
+#define MAD_BAR0_APERTURE_SIZE       0x4000 //(PAGE_SIZE * 4) 16KB to match the vivado implementation
+#define MAD_BAR2_APERTURE_SIZE       (MAD_CACHE_SIZE_BYTES * 2)
+//#define MAD_BAR4_APERTURE_SIZE     determined below
+
+#ifdef _MAD_SIMULATION_MODE_         
+    #define MAD_DEVICE_MAX_PAGES     (1 << MAD_PAGE_ORDER_XALLOC)
+    #define MAD_DEVICE_STORAGE_SIZE  ((MAD_DEVICE_MAX_PAGES - 2) * PAGE_SIZE)
+#endif    
+#ifndef _MAD_SIMULATION_MODE_
+    //Defined in the hardware definition
+    #define MAD_DEVICE_STORAGE_SIZE  MAD_BAR4_APERTURE_SIZE
+    #define MAD_DEVICE_MAX_PAGES     (MAD_DEVICE_STORAGE_SIZE / PAGE_SIZE)
+#endif
+
+#define MAD_DEVICE_MAX_SECTORS       (MAD_DEVICE_MAX_PAGES * MAD_SECTORS_PER_PAGE)
+#define MAD_SAFE_MMAP_SIZE           (1 << 16)
+//
+#define MAD_CACHE_NUM_SECTORS        1 //8
+#define MAD_CACHE_SIZE_BYTES         (MAD_CACHE_NUM_SECTORS * MAD_SECTOR_SIZE)
+//#define MAD_CACHE_NUM_PAGES        (MAD_CACHE_NUM_SECTORS / MAD_SECTORS_PER_PAGE) 
+
+#define MAD_REGISTER_BLOCK_SIZE      PAGE_SIZE //(MAD_SECTOR_SIZE * 4)
+#define MAD_SIZEOF_REGISTER_BLOCK    MAD_REGISTER_BLOCK_SIZE
+
+#define MAD_READ_CACHE_OFFSET        MAD_BAR0_APERTURE_SIZE
+#define MAD_READ_CACHE_SIZE          (MAD_SECTOR_SIZE * MAD_CACHE_NUM_SECTORS) 
+#define MAD_WRITE_CACHE_OFFSET       (MAD_READ_CACHE_OFFSET + MAD_READ_CACHE_SIZE)
+#define MAD_WRITE_CACHE_SIZE         MAD_READ_CACHE_SIZE  
+//
+//Contiguous to the cache(s)
+#define MAD_DEVICE_DATA_OFFSET       \
+        (MAD_WRITE_CACHE_OFFSET + MAD_WRITE_CACHE_SIZE)
+//
+#define MAD_TOTAL_ALLOC_SIZE         \
+        (MAD_DEVICE_MAX_SECTORS * MAD_SECTOR_SIZE + MAD_DEVICE_DATA_OFFSET)
+#define MAD_DEVICE_MAP_MEM_SIZE      MAD_TOTAL_ALLOC_SIZE
+#define MAD_DEVICE_MEM_SIZE_NODATA   MAD_DEVICE_DATA_OFFSET
+//
+#ifdef _MAD_SIMULATION_MODE_
+    #define MAD_DEVICE_DATA_SIZE        \
+            (MAD_TOTAL_ALLOC_SIZE - MAD_DEVICE_DATA_OFFSET)
+    #define MAD_BAR4_APERTURE_SIZE    MAD_DEVICE_DATA_SIZE
+ #else
+     #define MAD_DEVICE_DATA_SIZE    MAD_DEVICE_STORAGE_SIZE
+     #define MAD_BAR4_APERTURE_SIZE  0x200000  //2MB -  Set by Kintex-vivado
+#endif
+
+#define MAD_DEVICE_DATA_SECTORS     (MAD_DEVICE_DATA_SIZE / MAD_SECTOR_SIZE)
+//
+#define MAD_64KB_ALIGNMENT         0x10000
+#define MAD_64KB_ALIGN_MASK        0xFFFFFFFF0000
+
+//Device I-O count & size defines  
+#define MAD_SGDMA_MAX_SECTORS        128 
+#define MAD_SGDMA_MAX_BYTES          (MAD_SGDMA_MAX_SECTORS * MAD_SECTOR_SIZE)
+#define MAD_SGDMA_MAX_PAGES          (MAD_SGDMA_MAX_SECTORS / MAD_SECTORS_PER_PAGE)
+#define MAD_SGDMA_MAX_LIST_ENTRYS    (MAD_SGDMA_MAX_SECTORS / MAD_SECTORS_PER_PAGE)
+//#define MAD_SGDMA_MAX_ELEMENTS
+//(MAD_SGDMA_MAX_PAGES+2) //Assumes all but two full pages in the buffer
+
+#define MAD_UNITIO_SIZE_BYTES        16
+#define MAD_BYTE_COUNT_MULT          MAD_UNITIO_SIZE_BYTES
+#define MAD_CONTROL_REG_COUNT_BITS   4
+#define MAD_BUFRD_IO_COUNT_BITS      MAD_CONTROL_REG_COUNT_BITS
+#define MAD_BUFRD_IO_MAX_SIZE        (MAD_UNITIO_SIZE_BYTES * (1 << MAD_BUFRD_IO_COUNT_BITS))
+#define MAD_DIRECT_XFER_MAX_SECTORS  (1 << MAD_CONTROL_REG_COUNT_BITS)
+#define MAD_DIRECT_XFER_MAX_PAGES    (MAD_DIRECT_XFER_MAX_SECTORS / MAD_SECTORS_PER_PAGE)  
+#define MAD_ONE_BLOCK_DMA_MAX_PAGES  MAD_DIRECT_XFER_MAX_PAGES
+////////////////////////////////////////////////////////////////////
 //*** Device registers & register mask values ....................................................
-//
 // Using the Universe_II:Tundra controller chip for the VmeBus as the model for our DMA controller
-//
 typedef struct _MAD_DMA_CHAIN_ELEMENT
         {
 	    dma_addr_t   HostAddr;     //* Physical address of the host data
 	    ULONG        DevDataOfst;  //* Device-relative address for data xfers
         ULONG        DmaCntl;      //* DMA Control 
         ULONG        DXBC;         //* DMA Transfer Byte Count
+        ULONG        Reg20;        //* Alignment
         ULONG64      CDPP;         //* Chained-DMA Packet Pointer to the next element
         #ifdef _MAD_SIMULATION_MODE_
         struct page* hpage;
@@ -292,7 +417,6 @@ typedef struct _MAD_DMA_CHAIN_ELEMENT
 #ifdef __cplusplus //Because C won't allow this
 typedef struct _EMPTY_STRUCT {} EmptyStruct;
 #endif
-#define MAD_SGDMA_MAX_SECTORS      64
 
 //*** Define the device registers in memory  
 typedef struct _MADREGS
@@ -332,96 +456,12 @@ typedef struct _MADREGS
     ULONG            Reg20;       //* Alignment
     phys_addr_t      BCDPP;       //* Base Chained-DMA Pkt Pntr S/B 8-byte aligned
 
-    MAD_DMA_CHAIN_ELEMENT SgDmaUnits[MAD_SGDMA_MAX_SECTORS];
+    MAD_DMA_CHAIN_ELEMENT SgDmaUnits[MAD_SGDMA_MAX_LIST_ENTRYS];
     }
-    MADREGS, *PMADREGS;
+    MADREGS, __iomem *PMADREGS;
 #define NUM_BASE_MADREGS         22  //Number of ULONGs
 #define MADREGS_BASE_SIZE        (NUM_BASE_MADREGS * sizeof(ULONG))
 
-//Configuration Mngt parameters
-//
-#define MAD_DFLT_DEVICE_IRQL        9
-#define MAD_DFLT_IDT_BASE_INDX      0x40 
-#define MAD_DFLT_AFFINITY_ON        1 
-#define MAD_DFLT_NUM_FILTERS        0
-#define MAD_DFLT_DMA_ENABLED        FALSE 
-#define MADDEV_LOW_PHYS_ADDR        {0, 0}
-#define MADDEV_HIGH_PHYS_ADDR       {0xFFFF0000, 0} //Highest 32-bit page
-#define MAD_MAX_DEVICES             9  // 1..9 = SerialNo: (One-digit name suffix may need enhancement)
-#define MADDEV_TOTL_CM_RESOURCES    4  // Device registers memory(IoPort), Int Parms, PIO read memory, PIO write memory  
-
-#define LINUX_LOGICAL_SECTOR_SIZE   512
-//* Device Memory extents & configuration 
-#ifdef SECTOR_SHIFT //Linux block-dev defined                
-       #define MAD_SECTOR_SHIFT     SECTOR_SHIFT
-#else
-       #define MAD_SECTOR_SHIFT     9 //512 bytes
-#endif
-
-#define MAD_SECTOR_SIZE              (1 << MAD_SECTOR_SHIFT)
-#define MAD_SECTORS_PER_PAGE         (LINUX_PAGE_SIZE / MAD_SECTOR_SIZE)
-
-//These order constants are powers of two number of pages allocated
-#define MAD_PAGE_ORDER_KMALLOC_BYTES 9  //kmalloc limit 2MB ( 2^9)
-#define MAD_PAGE_ORDER_ALLOC_PAGES   (MAD_PAGE_ORDER_KMALLOC_BYTES+1) //alloc_pages limit 4MB  
-                                         
-//Contiguous Memory Allocator: requires a kernel build enabling CMA - see the readme.txt
-#define MAD_PAGE_ORDER_CMA_ALLOC     (MAD_PAGE_ORDER_ALLOC_PAGES+1) //Contiguous Memory Allocator... 8MB+ 
-#define MAD_PAGE_ORDER_DTB_ALLOC_SHARED (MAD_PAGE_ORDER_CMA_ALLOC+1) //CMA of Device-Tree reserved memory 16MB
-#define MAD_PAGE_ORDER_DTB_ALLOC_PRIV  (MAD_PAGE_ORDER_DTB_ALLOC_SHARED+1) //CMA of Device-Tree reserved memory 32MB
-
-//Rebuild EVERYTHING when changing this parameter... the test apps must mmap & munmap properly
-#define MAD_PAGE_ORDER_XALLOC        MAD_PAGE_ORDER_DTB_ALLOC_PRIV
- 
-#define MAD_DEVICE_MAX_PAGES         (1 << MAD_PAGE_ORDER_XALLOC)
-#define MAD_DEVICE_MAX_SECTORS       (MAD_DEVICE_MAX_PAGES * MAD_SECTORS_PER_PAGE)
-#define MAD_SAFE_MMAP_SIZE           (1 << 16)
-//
-#define MAD_CACHE_NUM_SECTORS        1 //8
-#define MAD_CACHE_SIZE_BYTES         (MAD_CACHE_NUM_SECTORS * MAD_SECTOR_SIZE)
-//#define MAD_CACHE_NUM_PAGES          (MAD_CACHE_NUM_SECTORS / MAD_SECTORS_PER_PAGE) 
-//
-#define MAD_REGISTER_BLOCK_SIZE      PAGE_SIZE //(MAD_SECTOR_SIZE * 4)
-#define MAD_SIZEOF_REGISTER_BLOCK    MAD_REGISTER_BLOCK_SIZE
-#define MAD_MAPD_READ_OFFSET         MAD_REGISTER_BLOCK_SIZE //MAPD as in mapped
-#define MAD_MAPD_READ_SIZE           (MAD_SECTOR_SIZE * MAD_CACHE_NUM_SECTORS) 
-#define MAD_MAPD_WRITE_OFFSET        (MAD_MAPD_READ_OFFSET + MAD_MAPD_READ_SIZE) 
-#define MAD_MAPD_WRITE_SIZE          MAD_MAPD_READ_SIZE  
-//
-#define MAD_CACHE_READ_OFFSET        MAD_MAPD_READ_OFFSET
-#define MAD_CACHE_WRITE_OFFSET       MAD_MAPD_WRITE_OFFSET
-//
-#define MAD_DEVICE_DATA_OFFSET       \
-        (MAD_MAPD_WRITE_OFFSET + MAD_MAPD_WRITE_SIZE)
-//
-#define MAD_TOTAL_ALLOC_SIZE         \
-        (MAD_DEVICE_MAX_SECTORS * MAD_SECTOR_SIZE + MAD_DEVICE_DATA_OFFSET)
-#define MAD_DEVICE_MAP_MEM_SIZE      MAD_TOTAL_ALLOC_SIZE
-#define MAD_DEVICE_MEM_SIZE_NODATA   MAD_DEVICE_DATA_OFFSET
-//
-#define MAD_DEVICE_DATA_SIZE        \
-        (MAD_TOTAL_ALLOC_SIZE - MAD_DEVICE_DATA_OFFSET)
-#define MAD_DEVICE_DATA_SECTORS     (MAD_DEVICE_DATA_SIZE / MAD_SECTOR_SIZE)
-//
-#define MAD_64KB_ALIGNMENT            0x10000
-#define MAD_64KB_ALIGN_MASK           0xFFFFFFFF0000
-
-//Device I-O count & size defines  
-//#define MAD_SGDMA_MAX_SECTORS        64 
-#define MAD_SGDMA_MAX_BYTES          (MAD_SGDMA_MAX_SECTORS * MAD_SECTOR_SIZE)
-#define MAD_SGDMA_MAX_PAGES          (MAD_SGDMA_MAX_SECTORS / MAD_SECTORS_PER_PAGE)
-#define MAD_SGDMA_MAX_ENTRYS         MAD_SGDMA_MAX_SECTORS
-//(MAD_SGDMA_MAX_PAGES+2) //Assumes all but two full pages in the buffer
-
-#define MAD_UNITIO_SIZE_BYTES        16
-#define MAD_BYTE_COUNT_MULT          MAD_UNITIO_SIZE_BYTES
-#define MAD_CONTROL_REG_COUNT_BITS   4
-#define MAD_BUFRD_IO_COUNT_BITS      MAD_CONTROL_REG_COUNT_BITS
-#define MAD_BUFRD_IO_MAX_SIZE        (MAD_UNITIO_SIZE_BYTES * (1 << MAD_BUFRD_IO_COUNT_BITS))
-#define MAD_DIRECT_XFER_MAX_SECTORS  (1 << MAD_CONTROL_REG_COUNT_BITS)
-#define MAD_DIRECT_XFER_MAX_PAGES    (MAD_DIRECT_XFER_MAX_SECTORS / MAD_SECTORS_PER_PAGE)  
-#define MAD_ONE_BLOCK_DMA_MAX_PAGES  MAD_DIRECT_XFER_MAX_PAGES
-//
 #define MAD_MODULO_ADJUST(X, alignment)       ((X/alignment) * alignment)
 
 // The larger our device extent the coarser the granularity of the cache alignment/indexing
@@ -435,7 +475,7 @@ typedef struct _MADREGS
 
 //DMA Controller register mask defines
 #define MAD_DMA_CNTL_INIT        0x00440044 //Address space & address alignment bits (arbitrary - not really used)
-#define MAD_DMA_CNTL_H2D         0x80000000 //Indicates host to device (dma-write)
+#define MAD_DMA_CNTL_H2D_BIT     0x80000000 //Indicates host to device (dma-write)
 #define MAD_DMA_CDPP_END         0x00000001 //Chained-DMA End-of-list
 
 // Register offsets 	
@@ -473,7 +513,7 @@ typedef struct _MADREGS
         (MAD_INT_BUFRD_INPUT_BIT | MAD_INT_DMA_INPUT_BIT | MAD_INT_ALIGN_INPUT_BIT) 
 //
 #define MAD_INT_BUFRD_OUTPUT_BIT         0x00000010  //Enable-indicate buffered output
-#define MAD_INT_DMA_OUTPUT_BIT           0x00000020  //Enable-indicate DMA ioutput
+#define MAD_INT_DMA_OUTPUT_BIT           0x00000020  //Enable-indicate DMA output
 #define MAD_INT_ALIGN_OUTPUT_BIT         0x00000080  //Enable-indicate write cache alignment
 #define MAD_INT_OUTPUT_MASK        \
         (MAD_INT_BUFRD_OUTPUT_BIT | MAD_INT_DMA_OUTPUT_BIT | MAD_INT_ALIGN_OUTPUT_BIT) 
@@ -505,13 +545,15 @@ typedef struct _MADREGS
 (MAD_STATUS_GENERAL_ERR_BIT | MAD_STATUS_OVER_UNDER_ERR_BIT | MAD_STATUS_DEVICE_BUSY_BIT)
 #define MAD_STATUS_HI_ERROR_MASK         \
         (MAD_STATUS_DEVICE_FAILURE_BIT | MAD_STATUS_INVALID_IO_BIT | MAD_STATUS_RESOURCE_ERROR_BIT)
-#define MAD_STATUS_ERROR_MASK            \
-        (MAD_STATUS_LO_ERROR_MASK | MAD_STATUS_HI_ERROR_MASK)
 //
 #define MAD_STATUS_READ_CACHE_EMPTY_BIT     0x00000040
 #define MAD_STATUS_WRITE_CACHE_EMPTY_BIT    0x00000080
 #define MAD_STATUS_CACHE_INIT_MASK       \
         (MAD_STATUS_READ_CACHE_EMPTY_BIT | MAD_STATUS_WRITE_CACHE_EMPTY_BIT)
+
+#define MAD_STATUS_ERROR_MASK            \
+        (MAD_STATUS_LO_ERROR_MASK | MAD_STATUS_HI_ERROR_MASK)
+
 //#define MAD_STATUS_TIMEOUT_ERROR_BIT     0x00000800  //Status ... not visible in the UI
 //
 #define MAD_STATUS_READ_COUNT_MASK       0x00000F00  //Count of completed input - up to 16
@@ -522,6 +564,9 @@ typedef struct _MADREGS
 #define MAD_STATUS_RW_COUNT_MASK         \
         (MAD_STATUS_READ_COUNT_MASK | MAD_STATUS_WRITE_COUNT_MASK)
 #define MAD_STATUS_DEAD_DEVICE_MASK      (~MAD_STATUS_RW_COUNT_MASK)
+
+#define MAD_STATUS_NON_ERROR_MASK    (MAD_STATUS_CACHE_INIT_MASK | \
+        MAD_STATUS_READ_COUNT_MASK | MAD_STATUS_WRITE_COUNT_MASK)
 //
 #define MAD_CONTROL_IOSIZE_BYTES_BIT     0x00000001 //Control: Io count(Size) is in Bytes not sectors
 #define MAD_CONTROL_BUFRD_GO_BIT         0x00000008 //Control: BUFRD Go bit

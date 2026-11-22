@@ -9,6 +9,7 @@
 // Module Name: pcie_device_wrapper.v
 // Project Name: MAd_Hardware_Device
 // Target Devices: Kintex: xilinx.com:kcu116:part0:1.5
+// Target Chip: XCKU5P 
 // Tool Versions: 
 // Description: Prototype PCIe endpoint device
 // 
@@ -19,7 +20,6 @@
 // Additional Comments:
 // 
 //////////////////////////////////////////////////////////////////////////////////
-
 
 
 `timescale 1ps / 1ps

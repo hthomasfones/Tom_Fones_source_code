@@ -10,6 +10,7 @@
 // Module Name: mad_device_regs.v
 // Project Name: MAd_Hardware_Device
 // Target Devices: Kintex: xilinx.com:kcu116:part0:1.5
+// Target Chip: XCKU5P 
 // Tool Versions: 
 // Description: Prototype PCIe endpoint device
 // 
@@ -557,7 +558,7 @@ module mad_device_regs #(
             // successfully received 16-byte completion payload.
             if (bufwr_advance && !cache_xfer_enabled)
                 ByteIndxWr <= ByteIndxWr + 32'd16;
-                
+             
          
             
             // ------------------------------------------------------------

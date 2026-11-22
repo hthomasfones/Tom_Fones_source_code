@@ -46,7 +46,7 @@ struct _MADCTLPARMS
 	U32         Val;
 	uint32_t    MadRegs[NUM_BASE_MADREGS];
 };
-typedef struct _MADCTLPARMS  MADCTLPARMS, *PMADCTLPARMS;
+typedef struct _MADCTLPARMS  MADCTLPARMS, __user *PMADCTLPARMS;
 
  struct _CACHE_TRANSFER
 {
