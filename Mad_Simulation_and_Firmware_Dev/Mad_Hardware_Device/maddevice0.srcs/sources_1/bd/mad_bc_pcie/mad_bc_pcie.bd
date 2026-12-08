@@ -269,7 +269,7 @@
             "value": "Custom"
           },
           "PF0_DEVICE_ID": {
-            "value": "1002"
+            "value": "2002"
           },
           "PF0_MSI_CAP_MULTIMSGCAP": {
             "value": "8_vectors"
@@ -278,7 +278,7 @@
             "value": "01"
           },
           "PF0_SUBSYSTEM_ID": {
-            "value": "1002"
+            "value": "2002"
           },
           "PF0_SUBSYSTEM_VENDOR_ID": {
             "value": "9808"
