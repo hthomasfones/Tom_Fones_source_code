@@ -350,36 +350,6 @@ irqreturn_t maddevc_msi_two_isr(int irq, void* dev_id)
     return maddevc_isr_worker_fn(irq, dev_id, 2);
 }
 
-irqreturn_t maddevc_msi_three_isr(int irq, void* dev_id)
-{
-    return maddevc_isr_worker_fn(irq, dev_id, 3);
-}
-
-irqreturn_t maddevc_msi_four_isr(int irq, void* dev_id)
-{
-    return maddevc_isr_worker_fn(irq, dev_id, 4);
-}
-
-irqreturn_t maddevc_msi_five_isr(int irq, void* dev_id)
-{
-    return maddevc_isr_worker_fn(irq, dev_id, 5);
-}
-
-irqreturn_t maddevc_msi_six_isr(int irq, void* dev_id)
-{
-    return maddevc_isr_worker_fn(irq, dev_id, 6);
-}
-
-irqreturn_t maddevc_msi_seven_isr(int irq, void* dev_id)
-{
-    return maddevc_isr_worker_fn(irq, dev_id, 7);
-}
-
-irqreturn_t maddevc_msi_eight_isr(int irq, void* dev_id)
-{
-    return maddevc_isr_worker_fn(irq, dev_id, 8);
-}
-
 //This is the common worker function for all (msi & legacy interrupt functions
 //void *dev_get_drvdata(const struct device *dev); void dev_set_drvdata(struct device *dev, void *data)
 irqreturn_t maddevc_isr_worker_fn(int irq, void* dev_id, int msinum)
