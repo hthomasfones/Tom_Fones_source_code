@@ -1,0 +1,16 @@
+# We have a conf and classes directory, add to BBPATH
+BBPATH .= ":${LAYERDIR}"
+
+# We have recipes-* directories, add to BBFILES 
+BBFILES +=  "${LAYERDIR}/madsim-scripts/madsimsh.bb \
+             ${LAYERDIR}/recipes-extended/images/core-image-full-cmdline.bbappend"
+BBFILE_COLLECTIONS += "madsim-scripts"
+
+BBFILE_PATTERN_madsim-scripts = "^${LAYERDIR}/madsim-scripts"
+
+BBFILE_PRIORITY_madsim-scripts = "7"
+
+LAYERDEPENDS_meta-madsimsh = "meta-madsimui"
+
+LAYERSERIES_COMPAT_madsim-scripts = "scarthgap"
+

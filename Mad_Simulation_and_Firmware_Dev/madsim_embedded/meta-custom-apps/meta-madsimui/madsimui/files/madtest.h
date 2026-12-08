@@ -90,6 +90,8 @@ typedef PMADREGS* PPMADREGS; //just an env test
 #define kWDI  29
 #define kRDR  30
 #define kWRR  31
+#define kSRX  32
+#define kSWX  33
 
 bool Parse_Cmd(int argc, char **argv,
    		int* devnum, int* op, long* val, long *offset, void* *parm);

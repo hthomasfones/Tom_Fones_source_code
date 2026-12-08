@@ -1,0 +1,12 @@
+diff --git a/arch/arm64/boot/dts/ti/k3-am654-base-board.dts b/arch/arm64/boot/dts/ti/k3-am654-base-board.dts
+index 57497cb1ed68..e909e0e86de5 100644
+--- a/arch/arm64/boot/dts/ti/k3-am654-base-board.dts
++++ b/arch/arm64/boot/dts/ti/k3-am654-base-board.dts
+@@ -327,6 +327,7 @@ &ecap0 {
+ };
+ 
+ &main_spi0 {
++        status = "disabled";
+ 	pinctrl-names = "default";
+ 	pinctrl-0 = <&main_spi0_pins_default>;
+ 	#address-cells = <1>;

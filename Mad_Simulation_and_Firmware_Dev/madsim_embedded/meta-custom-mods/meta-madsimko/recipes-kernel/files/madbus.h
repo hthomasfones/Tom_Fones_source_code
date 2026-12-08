@@ -189,6 +189,6 @@ void madsim_complete_xfer_one_dma_element(PMADBUSOBJ pmadbusobj,
                                           __iomem MAD_DMA_CHAIN_ELEMENT *pSgDmaUnit);
 void madsim_complete_simulated_sgdma(PMADBUSOBJ pmadbusobj, __iomem MADREGS *pmadregs);
 #ifdef _SIM_DRIVER_
-#include "simdrvrlib.h"
+#include "madsimdriverlib.h"
 #endif
 //

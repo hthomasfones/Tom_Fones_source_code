@@ -1,0 +1,21 @@
+# Modifying the device-tree blob
+
+###FILESYSTEM_EXTRAPATHS:prepend = "${THISDIR}/files:"
+
+FILESEXTRAPATHS:prepend := "${THISDIR}/files:"
+
+SRC_URI += "file://virt_full.dts"
+
+# Copy the DTS into the kernel source folder where the build expects it,
+do_configure:append() {
+    install -Dm0644 ${WORKDIR}/virt_full.dts \
+        ${S}/arch/arm64/boot/dts/arm/virt_full.dts
+}
+
+# Adding not replacing 
+KERNEL_DEVICETREE += "arm/virt_full.dtb"
+
+# Kernel DTC warnings to relax (optional)
+DTC_FLAGS += " -Wno-unit_address_vs_reg -Wno-simple_bus_reg"
+
+##SRC_URI:append = " file://0001-dts-reserve-mem.patch"

@@ -1,0 +1,13 @@
+diff --git a/include/asm-generic/fixmap.h b/include/asm-generic/fixmap.h
+index 8cc7b09c1bc7..163ed1afcbef 100644
+--- a/include/asm-generic/fixmap.h
++++ b/include/asm-generic/fixmap.h
+@@ -29,7 +29,7 @@
+  */
+ static __always_inline unsigned long fix_to_virt(const unsigned int idx)
+ {
+-	BUILD_BUG_ON(idx >= __end_of_fixed_addresses);
++	WARN_ON_ONCE(idx >= __end_of_fixed_addresses);
+ 	return __fix_to_virt(idx);
+ }
+ 

@@ -87,7 +87,7 @@ int maddev_probe(struct pci_dev *pcidev, const struct pci_device_id *ids)
         {return rc;}
 
     #ifdef _CDEV_
-    if ((pcidev->device < MAD_PCI_CHAR_INT_DEVICE_ID) || 
+    if ((pcidev->device < MAD_PCI_CHAR_INT86_DEVICE_ID) || 
         (pcidev->device > MAD_PCI_CHAR_MSI_DEVICE_ID)) 
         {return rc;}
 
@@ -371,9 +371,10 @@ int maddev_setup_device(PMADDEVOBJ pmaddev, struct pci_dev** ppPcidevTmp,
         if ((*ppPcidevTmp == NULL) || (IS_ERR(*ppPcidevTmp)))
             {
             mutex_unlock(&pmaddev->devmutex);
+            rc = -ENODEV; 
             PERR("maddev_setup_device... dev#=%d pci_get_device rc=%d\n",
-                 (int)i, (int)PTR_ERR(*ppPcidevTmp));
-            return (int)PTR_ERR(*ppPcidevTmp);
+                 (int)i, rc);
+            return rc;
             }
         }
     //
@@ -412,20 +413,19 @@ int maddev_setup_device(PMADDEVOBJ pmaddev, struct pci_dev** ppPcidevTmp,
     pdev = &pPcidev->dev;
     mutex_lock(&pmaddev->devmutex);
 
-    #ifdef _MAD_SIMULATION_MODE_
+    #ifndef _MAD_SIMULATION_MODE_
+    rc = device_register(pdev);
+    #else
     //We must completely implement what the PCI core would have set up by now
     pPcidev->driver = &maddev_driver;
     pPcidev->msi_cap = bMSI;
 
-    #ifdef _MAD_SIMULATION_MODE_ 
     //Configure & register the generic device w/in pci_dev for the sysfs tree
     sim_init_sysfs_device(pdev, pmaddev->devnum, pmaddev->devname, 
-                          (struct device_driver *)&maddev_driver, pmaddev,
-                          maddev_release_device);
+                          &maddev_driver.driver, pmaddev,maddev_release_device);
+
     // The simulator needs the device # & name
-    rc = sim_register_device(pdev,i, pmaddev->devname); //MadDevNames[i]
-    #else
-    rc = device_register(pdev);
+    rc = sim_register_device(pdev,i, pmaddev->devname);
     #endif
 
 	if (rc == 0) 
@@ -439,7 +439,6 @@ int maddev_setup_device(PMADDEVOBJ pmaddev, struct pci_dev** ppPcidevTmp,
               (int)i, rc);
         return rc;
         }
-     #endif // _MAD_SIMULATION_MODE_
     
     pmaddev->pdevnode = pdev;
     #ifdef _BLOCKIO_
@@ -466,7 +465,7 @@ int maddev_setup_device(PMADDEVOBJ pmaddev, struct pci_dev** ppPcidevTmp,
  
     #ifdef _CDEV_
         //if (rc == 0)
-            rc = maddevc_alloc_xfer_memory(pmaddev, DMA_FROM_DEVICE);
+        rc = maddevc_alloc_xfer_memory(pmaddev, DMA_FROM_DEVICE);
         if (rc == 0)
             rc = maddevc_alloc_xfer_memory(pmaddev, DMA_TO_DEVICE);
 
@@ -479,36 +478,32 @@ int maddev_setup_device(PMADDEVOBJ pmaddev, struct pci_dev** ppPcidevTmp,
     #endif
 
     #ifdef _BLOCKIO_
-        {
         //Set up a target device for fs-open, mmap, ioctls
         char cache_name[20];
         snprintf(cache_name, 20, "maddevb_cmd_cache%d", (int)pmaddev->devnum);
         pmaddev->pcmd_cache = 
         kmem_cache_create(cache_name, sizeof(struct maddevb_cmd),
                           __alignof__(struct maddevb_cmd), 
-                          (SLAB_HWCACHE_ALIGN|REQ_NOMERGE), NULL);
+                          (SLAB_HWCACHE_ALIGN|SLAB_NO_MERGE), NULL);
         
         rc = (pmaddev->pcmd_cache==NULL) ? -ENOMEM : 0;
         if (rc == 0)
     	    rc = maddevr_setup_cdev(pmaddev, i);
 
-        if (rc == 0)
-            {
-            mutex_unlock(&pmaddev->devmutex);
-            rc = maddevb_create_blockdev(pmaddev);
-            }
+        mutex_unlock(&pmaddev->devmutex);
+        if (rc != 0) 
+            {kmem_cache_destroy(pmaddev->pcmd_cache);}
+        else
+            {rc = maddevb_create_blockdev(pmaddev);}
         
-        atomic_set(&pmaddev->batomic, 0);
-        if (mutex_trylock(&pmaddev->devmutex))
-            {mutex_unlock(&pmaddev->devmutex);}
-        }
-    #endif
+        if (rc == 0)
+            {atomic_set(&pmaddev->batomic, 0);}
+    #endif //_BLOCKIO_
 
     if (rc != 0)
 		{
-        maddev_release_pci_resrcs(pmaddev);
         PERR("maddev_setup_device... dev#=%d rc=%d\n", (int)i, rc);
-        //maddev_remove_device(pmaddev);
+        maddev_release_pci_resrcs(pmaddev);
         return rc;
 		}
 
@@ -879,6 +874,7 @@ int maddev_acquire_pci_resrcs(PMADDEVOBJ pmaddev, u16 NumIrqs)
     pmaddev->pDevBase = pmadregs;
     iowrite32(pmaddev->devnum, &pmadregs->Devnum);
 
+    //Assign Base-Chained-Dma-Pkt-Pntr address to immediately following itself
     BCDPP = (phys_addr_t)(BaseAddr + 
              offsetof(MADREGS, BCDPP) + sizeof(phys_addr_t)); 
     ////BCDPP |= 0xF0F0F0F000000000; //Quadword check         
@@ -1563,48 +1559,18 @@ u32 Status, IntID, Control, StatusWork;
         return 0;
 
     Status = pmadregs->Status;
-    StatusWork = (Status & ~MAD_STATUS_NON_ERROR_MASK);
+    StatusWork = (Status & ~MAD_STATUS_COUNT_REGS_MASK);
     Control = pmadregs->Control;
 
     switch(StatusWork)
         {
-        case MAD_STATUS_NO_ERROR_MASK: //No Status bits set ?!?
-            rc = -EBADE;               //Bad exchange - device disagrees w/ itself ?
+        case MAD_STATUS_NO_ERRORS_MASK: //No Status bits set ?!?
+            rc = -EPROTO;      //The device disagrees w/ itself ?
             break;
 
         case MAD_STATUS_GENERAL_ERR_BIT: //The device indicates a general error
            	rc = -EIO;
            	break;
-
-        case MAD_STATUS_OVER_UNDER_ERR_BIT: //The device indicates an overflow/underflow
-          	if ((Control & MAD_CONTROL_CACHE_XFER_BIT) == 0) 
-                {
-                if (Control & MAD_CONTROL_BUFRD_GO_BIT)
-                    rc = -ENXIO; //bad Address - out-of-bounds
-                }
-            else
-                {
-                // Determine empty_cache vs enf-of-media 
-                if (IntID & MAD_INT_BUFRD_INPUT_BIT)
-                    {
-                    if (Status & MAD_STATUS_READ_CACHE_EMPTY_BIT)
-                        {rc = -ENODATA;} // Unprimed cache - just try again
-                    else
-                        {rc = -ENXIO;}  // Beyond end of device --> bad Address
-                    }
-
-                if (IntID & MAD_INT_BUFRD_OUTPUT_BIT)
-                    {    
-                    if (Status & MAD_STATUS_WRITE_CACHE_EMPTY_BIT)
-                        {rc = -ERESTART;} // Unprimed cache - just try again
-                    else
-                        {rc = -ENXIO;} // Beyond end of device --> bad Address
-                    }
-                }
-                
-                if (rc == 0)
-                    {rc = -EBADE;} //Bad exchange - device disagrees w/ itself ?
-            break;
 
         case MAD_STATUS_DEVICE_BUSY_BIT: //The device indicates a busy state
           	rc = -EBUSY;
@@ -1618,6 +1584,49 @@ u32 Status, IntID, Control, StatusWork;
           	rc = -EOPNOTSUPP;
             break;
 
+        case MAD_STATUS_OVER_UNDER_ERR_BIT: //The device indicates an overflow/underflow
+          	if (Control & MAD_CONTROL_CACHE_XFER_BIT) 
+                {rc = -EFAULT;} //bad Address - out-of-bounds
+            else    
+                {
+                if (Control & MAD_CONTROL_BUFRD_GO_BIT)
+                    {rc = -EFAULT;} //bad Address - out-of-bounds
+                else
+                    {rc = -EPROTO;}    
+                }
+            break;
+
+        case READ_WRITE_CACHE_EMPTY_MASK: 
+            if ((Control & MAD_CONTROL_CACHE_XFER_BIT == 0))
+                {rc = -EPROTO;}
+            else
+                 {rc = -ENODATA;} // Unprimed cache - just try again
+             break;
+
+        case READ_CACHE_EMPTY_MASK: 
+            if ((Control & MAD_CONTROL_CACHE_XFER_BIT == 0))
+                {rc = -EPROTO;}
+            else
+                {    
+                if (IntID & MAD_INT_BUFRD_INPUT_BIT)
+                    {rc = -ENODATA;}// Unprimed cache - just try again
+                else
+                    {rc = -EPROTO;}
+                }    
+             break;
+
+        case WRITE_CACHE_EMPTY_MASK: 
+             if ((Control & MAD_CONTROL_CACHE_XFER_BIT == 0))
+                {rc = -EPROTO;}
+            else
+                {    
+                if (IntID & MAD_INT_BUFRD_OUTPUT_BIT)
+                    {rc = -ENODATA;}// Unprimed cache - just try again
+                else
+                    {rc = -EPROTO;}
+                }    
+             break;
+
         case MAD_STATUS_ERROR_MASK: //All remaining bits on after anding above
             //Assumed power failure (all bits on)  
           	ASSERT((int)(Status == (U32)-1));
@@ -1629,8 +1638,7 @@ u32 Status, IntID, Control, StatusWork;
           	PWARN("maddev_status_to_errno: undefined device error!... dev#=%d IntID=x%X Control=x%X, Status=x%X\n",
    	              devnum, (unsigned int)IntID, (unsigned int)Control, 
    	              (unsigned int)Status);
-   	        rc = -EBADE;   //Bad exchange - device disagrees w/ itself ?
-        }
+   	        rc = -EPROTO;          }
 
     if (rc != 0)
         //{PWARN("maddev_status_to_errno... dev#=%d rc=%d\n", devnum, rc);}

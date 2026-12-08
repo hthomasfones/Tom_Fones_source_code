@@ -239,6 +239,7 @@ static void mbdt_process_io(PMADBUSOBJ pmadbusobj, IoType iotype)
     u32 msidx = 0; //default to legacy-int
     U8 bMSI = pmadbusobj->pcidev.msi_cap;
     u32 IntEnable = ioread32(&pmadregs->IntEnable);
+    u32 Status;
 
     if (bMSI)
         {msidx = iotype - 1;}
@@ -378,10 +379,12 @@ void mbdt_process_cache_io(PMADBUSOBJ pmadbusobj, bool write, u32 msidx)
 		// Return the error or push the write cache to the device,
         if (Status & MAD_STATUS_WRITE_CACHE_EMPTY_BIT)
 		    {
-            Status = (Status & ~MAD_STATUS_WRITE_CACHE_EMPTY_BIT);
+            IntID |= (MAD_INT_STATUS_ALERT_BIT | MAD_INT_BUFRD_OUTPUT_BIT); 
+            iowrite32(IntID, &pmadregs->IntID);
+
+            //Status = (Status & ~MAD_STATUS_WRITE_CACHE_EMPTY_BIT);
             Status |= MAD_STATUS_OVER_UNDER_ERR_BIT;
             iowrite32(Status, &pmadregs->Status);
-            iowrite32((IntID | MAD_INT_STATUS_ALERT_BIT), &pmadregs->IntID);
 		    }
 		else //only push and advance the cache index if the cache was not empty madsim_complete_simulated_io(pmadbusobj, pmadregs);
 		    {
@@ -404,10 +407,12 @@ void mbdt_process_cache_io(PMADBUSOBJ pmadbusobj, bool write, u32 msidx)
 		
     	if (Status & MAD_STATUS_READ_CACHE_EMPTY_BIT)
 		    {
-            Status &= ~MAD_STATUS_READ_CACHE_EMPTY_BIT;
+            IntID |= (MAD_INT_STATUS_ALERT_BIT | MAD_INT_BUFRD_INPUT_BIT); 
+            iowrite32(IntID, &pmadregs->IntID);
+
+            //Status &= ~MAD_STATUS_READ_CACHE_EMPTY_BIT;
             Status |= MAD_STATUS_OVER_UNDER_ERR_BIT;
 			iowrite32(Status, &pmadregs->Status); 
-			iowrite32((IntID | MAD_INT_STATUS_ALERT_BIT), &pmadregs->IntID);
 		    }
 	    }
 

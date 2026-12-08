@@ -31,10 +31,10 @@
                           
 #Set up script environment variables
 bdev=1  #we will load and exercise the block-mode device driver
-pcidev=8193 # x2001 block device; legacy int (non-msi)
+pcidev=8194 # x2001 block device; legacy int (non-msi)
 
 source madenv.sh
-pcidev=8193 # x2001 block device; legacy int (non-msi)
+pcidev=8194 # x2001 block device; legacy int (non-msi)
 #
 dx=$devnum
 mountpath="/mnt/maddisk$dx"
@@ -44,7 +44,7 @@ clear
 printf "\n+++++++++++++++++++++++++++++ MadDiskTest +++++++++++++++++++++++++++++++++++++++++++++++++++ \n"
 
 #Load the simulation & target drivers
-source madinsmods.sh
+#source madinsmods.sh
 sleep $delay
 ls -l /dev | grep "fd"
 #

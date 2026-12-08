@@ -18,14 +18,14 @@ RDEPENDS_${PN} += "kernel-module-configfs"
 #EXTRA_OEMAKE += "KCFLAGS=-Wno-error=inline"
 EXTRA_OEMAKE += " V=1 KBUILD_VERBOSE=1"
 
-SRC_URI = "file://madbusmain.c    \
-           file://mbdevthread.c   \
-           file://madbus.h        \
-           file://maddefs.h       \
-           file://madbusioctls.h  \   
-           file://madkonsts.h     \   
-           file://simdrvrlib.h    \ 
-           file://sim_aliases.h   \ 
+SRC_URI = "file://madbusmain.c      \
+           file://mbdevthread.c     \
+           file://madbus.h          \
+           file://maddefs.h         \
+           file://madbusioctls.h    \   
+           file://madkonsts.h       \   
+           file://madsimdriverlib.h \ 
+           file://madsim_aliases.h  \ 
            file://maddevbmain.c   \
            file://maddevbio.c     \
            file://maddevb_zoned.c  \

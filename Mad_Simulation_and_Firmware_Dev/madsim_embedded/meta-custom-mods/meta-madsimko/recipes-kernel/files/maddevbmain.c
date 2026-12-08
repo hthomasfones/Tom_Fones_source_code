@@ -57,7 +57,10 @@ int maddev_nbr_devs = MADDEV_NBR_DEVS;	/* number of bare maddev devices */
 module_param(maddev_nbr_devs, int, S_IRUGO);
 MODULE_PARM_DESC(maddev_nbr_devs, "Number of devices to register");
 
-int mad_pci_devid = MAD_PCI_BLOCK_INT_DEVICE_ID;
+
+//We have broken Legacy Ints in the real-mode FPGA device
+//int mad_pci_devid = MAD_PCI_BLOCK_INT_DEVICE_ID;
+int mad_pci_devid = MAD_PCI_BLOCK_MSI_DEVICE_ID;
 module_param(mad_pci_devid, int, S_IRUGO);
 
 int g_no_sched;
@@ -401,7 +404,7 @@ static ssize_t maddevr_write(struct file *fp, const char __user *usrbufr,
 }
 
 static u8   cachedata[MAD_CACHE_SIZE_BYTES];
-static MADREGS  madregs;
+static MADREGS         madregs;
 static MADCTLPARMS     CtlParms;
 static CACHE_TRANSFER CacheXfer;
 
@@ -419,7 +422,7 @@ long maddevr_ioctl(struct file *fp, unsigned int cmd, unsigned long arg)
 	long retval = 0;
 	U32  remains = 0;
     u32 IntId = 0;
-    u32 statusreg = 0;
+    u32 Status = 0;
     U32 flags1 = 0;
     __iomem u8*  devcache = NULL;
  
@@ -482,20 +485,21 @@ long maddevr_ioctl(struct file *fp, unsigned int cmd, unsigned long arg)
 		    PINFO("maddevr_ioctl... dev#=%d MADDEV_IOCTL_GET_DEVICE\n",
                    (int)pmaddev->devnum);
 		    //
-		    //memset(&gMadRegs, 0xcc, sizeof(MADREGS));
             maddev_acquire_lock_disable_ints(&pmaddev->devlock, &flags1);
             memcpy_fromio(&CtlParms.MadRegs, pmadregs, MADREGS_BASE_SIZE);
             maddev_enable_ints_release_lock(&pmaddev->devlock, &flags1);
+            mutex_unlock(&pmaddev->devmutex);
 
             //possibly paged memory - copy outside of spinlock
             remains =
 		    copy_to_user(pCtlParms, &CtlParms, sizeof(MADCTLPARMS)); 
             if (remains > 0)
                 {
-                PERR("maddevr_ioctl:copy_to_user...  dev#=%d bytes_remaining=%d rc=-ENOMEM\n",
-                     (int)pmaddev->devnum, (int)remains);
-	    		retval = -ENOMEM;
+                retval = -EFAULT;
+                PERR("maddevr_ioctl:copy_to_user...  dev#=%d bytes_remaining=%d rc=%ld\n",
+                     (int)pmaddev->devnum, (int)remains, retval);
                 }
+	    	//goto report_error; //skip mutex_unlock
 		    break;
 
 	    case MADDEV_IOCTL_SET_ENABLE:
@@ -557,6 +561,7 @@ long maddevr_ioctl(struct file *fp, unsigned int cmd, unsigned long arg)
             iowrite32((MAD_CONTROL_CACHE_XFER_BIT|MAD_CONTROL_BUFRD_GO_BIT),
                        &pmadregs->Control);
             maddev_enable_ints_release_lock(&pmaddev->devlock, &flags1);
+            //mutex_unlock(&pmaddev->devmutex);
 
             //Waited operation: sleazy synchronous implementation
             while (ioread32(&pmadregs->IntID) == 0)
@@ -566,15 +571,26 @@ long maddevr_ioctl(struct file *fp, unsigned int cmd, unsigned long arg)
             //Sanity checks
             ASSERT((int)(ioread32(&pmadregs->Devnum) == pmaddev->devnum));
             IntId = (u32)ioread32(&pmadregs->IntID);
+            Status = ioread32(&pmadregs->Status);
             if ((IntId & MAD_INT_BUFRD_INPUT_BIT) == 0) 
-                {retval = -EIO;}
+                {
+                retval = -ENOTRECOVERABLE; //The device is internally inconsistent
+                PERR("maddevr_ioctl... devnum=%d IntID=x%x Status=x%x\n", 
+                (int)pmaddev->devnum, IntId, Status);
+                }
             else
                 {
-                statusreg = ioread32(&pmadregs->Status);
-                if (statusreg != 0)
+                if (Status != 0)
                     {
                     memcpy_fromio(&madregs, pmadregs, MADREGS_BASE_SIZE);
-                    retval = maddev_status_to_errno(pmadregs->Devnum, &madregs);
+                    retval = maddev_status_to_errno(madregs.Devnum, &madregs);
+
+                    #ifdef _MAD_SIMULATION_MODE_
+                    //Step around a synchronization issue with the simulator
+                    //The real hardware faithfully clears the cache_empty bit after 1st use
+                    Status &= ~MAD_STATUS_READ_CACHE_EMPTY_BIT;
+                    iowrite32(Status, &pmadregs->Status);
+                    #endif
                     }
                 }
 
@@ -584,21 +600,23 @@ long maddevr_ioctl(struct file *fp, unsigned int cmd, unsigned long arg)
                 {
                 devcache = pmaddev->CacheMA;
                 //possibly paged memory - copy outside of spinlock
-                memcpy_fromio(cachedata, devcache, MAD_CACHE_SIZE_BYTES);
-                 remains = copy_to_user(pCacheXfer->databufr, cachedata, 
-                                       MAD_CACHE_SIZE_BYTES);
-                 if (remains > 0)
-                     {retval = -EFAULT;};
+                 memcpy_fromio(cachedata, devcache, MAD_CACHE_SIZE_BYTES);
                  }
             maddev_enable_ints_release_lock(&pmaddev->devlock, &flags1);
+            mutex_unlock(&pmaddev->devmutex);
+
+            remains = 
+            copy_to_user(pCacheXfer->databufr, cachedata, MAD_CACHE_SIZE_BYTES);
+             if (remains > 0)
+                 {retval = -EFAULT;};
             break;
 
         case MADDEV_IOCTL_PUSH_WRITE_CACHE:
             PINFO("maddevr_ioctl... dev#=%d MADDEV_IOCTL_PUSH_WRITE_CACHE\n",
                    (int)pmaddev->devnum);
 
-            //Update the cache data from the user
-            //memset(cachedata, 0x00, MAD_CACHE_SIZE_BYTES);
+            mutex_unlock(&pmaddev->devmutex);
+
             remains = copy_from_user(&CacheXfer, pCacheXfer, sizeof(CacheXfer));
             if (remains > 0)
                 {
@@ -609,6 +627,8 @@ long maddevr_ioctl(struct file *fp, unsigned int cmd, unsigned long arg)
             wmb();
             ASSERT((int)(CacheXfer.length == MAD_CACHE_SIZE_BYTES));
             //Program the device for a transfer from the write cache to the device
+
+            mutex_lock(&pmaddev->devmutex);
             maddev_acquire_lock_disable_ints(&pmaddev->devlock, &flags1);
             iowrite32(0, &pmadregs->IntID);
             iowrite32((MAD_INT_BUFRD_OUTPUT_BIT|MAD_INT_STATUS_ALERT_BIT),
@@ -617,6 +637,7 @@ long maddevr_ioctl(struct file *fp, unsigned int cmd, unsigned long arg)
             iowrite32((MAD_CONTROL_CACHE_XFER_BIT|MAD_CONTROL_BUFRD_GO_BIT),
                        &pmadregs->Control);
             maddev_enable_ints_release_lock(&pmaddev->devlock, &flags1);
+            //mutex_unlock(&pmaddev->devmutex);
 
             //Waited operation: sleazy synchronous implementation
             while (ioread32(&pmadregs->IntID) == 0)
@@ -626,23 +647,33 @@ long maddevr_ioctl(struct file *fp, unsigned int cmd, unsigned long arg)
             //Sanity checks
             ASSERT((int)(ioread32(&pmadregs->Devnum) == pmaddev->devnum));
             IntId = (u32)ioread32(&pmadregs->IntID);
+            Status = (u32)ioread32(&pmadregs->Status);
             if ((IntId & MAD_INT_BUFRD_OUTPUT_BIT) == 0) 
-                {retval = -EIO;}
+                {
+                retval = -ENOTRECOVERABLE; //The device is internally inconsistent
+                PERR("maddevr_ioctl... devnum=%d IntID=x%x Status=x%x\n", 
+                     (int)pmaddev->devnum, IntId, Status);
+                }
             else
                 {
-                statusreg = ioread32(&pmadregs->Status);
-                if (statusreg != 0)
+                if (Status != 0)
                     {
                     memcpy_fromio(&madregs, pmadregs, MADREGS_BASE_SIZE);
-                    retval = maddev_status_to_errno(pmadregs->Devnum, &madregs);
+                    retval = maddev_status_to_errno(madregs.Devnum, &madregs);
+
+                     #ifdef _MAD_SIMULATION_MODE_
+                    //Step around a synchronization issue with the simulator
+                    //The real hardware faithfully clears the cache_empty bit after 1st use
+                    Status &= ~MAD_STATUS_WRITE_CACHE_EMPTY_BIT;
+                    iowrite32(Status, &pmadregs->Status);
+                    #endif
                     }
                 }
-
             maddev_reset_io_registers(pmaddev, NULL);
         
             //(Re)load the cache after the device completes the cache xfer
             //Or prime the write-cache if empty
-            if ((retval == 0) || (retval == -ERESTART))
+            if ((retval == 0) || (retval == -ENODATA))
                 {
                 devcache = pmaddev->CacheMA;
                 devcache += MAD_READ_CACHE_SIZE;
@@ -658,7 +689,8 @@ long maddevr_ioctl(struct file *fp, unsigned int cmd, unsigned long arg)
 		    retval = -ENOSYS;
 	    }
 
-    mutex_unlock(&pmaddev->devmutex);
+    if (mutex_is_locked(&pmaddev->devmutex))
+        mutex_unlock(&pmaddev->devmutex);
 
     if (retval != 0)
         {PERR("maddevr_ioctl... devnum=%d rc=%ld\n", 

@@ -88,8 +88,8 @@ struct stat statstr;
     rc = MapWholeDevice(&pMapdDevRegs, fd);
     if (pMapdDevRegs != NULL)
         {
-        pPioregn = ((U8*)pMapdDevRegs + MAD_MAPD_READ_OFFSET);
-        pDevData = ((U8*)pMapdDevRegs + MAD_DEVICE_DATA_OFFSET);
+        //pPioregn = ((U8*)pMapdDevRegs + MAD_MAPD_READ_OFFSET);
+        //pDevData = ((U8*)pMapdDevRegs + MAD_DEVICE_DATA_OFFSET);
 	//fprintf(stderr, "madtest pRegs=%p pPIO=%p pData=%p\n",
 	//        pMapdDevRegs, pPioregn, pDevData);
         }
@@ -201,12 +201,17 @@ bool Parse_Cmd(int argc, char **argv,
     if (memcmp(argv[2], "awc", 3) == 0)
         {*op = kAWC;}
 
+    if (memcmp(argv[2], "srx", 3) == 0)
+        {*op = kSRX;}
 
+    if (memcmp(argv[2], "swx", 3) == 0)
+        {*op = kSWX;}
+        
     if (*op == kNOP)
         {
-	    display_error_w_help(argv[2]);
-	    return false;
-	    }
+	display_error_w_help(argv[2]);
+	return false;
+	}
 
     switch (*op)
         {
@@ -229,8 +234,10 @@ bool Parse_Cmd(int argc, char **argv,
 
         case kARC:
         case kAWC:
+        case kSRX:
+        case kSWX:
            *val = atoi(argv[3]); //iolen
-     	    if (*val < 1)
+     	    if (*val < 0)
      	        {
      	    	display_error_w_help(argv[3]);
      	    	return false;
@@ -258,20 +265,22 @@ bool Parse_Cmd(int argc, char **argv,
         case kWBA:
         case kWBQ:
         case kWDI:
-      	    if (argc < 6) //no write data entered
+      	    if (argc < 5) //no write data entered
         	{
 	    	display_error_w_help((char*)" No write data entered! ");
 	    	return false;
         	}
 
-            *parm = argv[5]; //The text-data from the command line
+            *parm = argv[4]; //The text-data from the command line
             // fall through
         case kRB:
         case kRBA:
         case kRBQ:
         case kRDI:
-            *val = atoi(argv[3]); //iolen
-	         if (*val < 1)
+             *val = 16;
+             if (argv[3] != NULL)
+                *val = atoi(argv[3]); //iolen
+	     if (*val < 1)
 	         {
 	    	 display_error_w_help(argv[3]);
 	    	 return false;
@@ -362,9 +371,10 @@ void display_error_w_help(char* pErrParm)
 void display_help()
 
 {
-    printf("\n madtest {No args} : display help\n");
+    printf("\nmadtest {No args} : display help\n");
     printf("madtest #  op    params-description... \n");
     printf("Command examples... \n");
+    printf("\nControl operations...\n");
     printf(" madtest 1  nop   (sss) open device (1); pause sss/60 seconds\n");
     //printf(" madtest 2  map   get a user mode MAPping to device 2 through mmap()\n");
     printf(" madtest 2  ini   INIt device 2 \n");
@@ -373,15 +383,19 @@ void display_help()
     printf(" madtest 3  mget  GET registers through Mmap() from device 3\n");
     printf(" madtest 3  set   {reg} <value> SET register value on device 3\n");
     printf("                  registers: {ien ctl}; all values in hexadecimal\n");
+    printf(" madtest x  srx   <byte-addr>.... Set Read Index on device x to <byte-addr>\n");
+    printf(" madtest x  swx   <byte-addr>.... Set Write Index on device x to <byte-addr>\n");
+    printf(" madtest x  arc   <sector>.... Align Read Cache on device x to <sector>\n");
+    printf(" madtest x  awc   <sector>.... Align Write Cache on device x to <sector>\n");
     
-    printf("I/O operations...\n");
-    printf(" madtest x  rb    <size>... Read <size> bytes bufr'd from device x\n");
-    printf(" madtest x  wb    <size> {data}... Write <size> bytes {data} bufr'd to device x\n");
+    printf("\nI/O operations...\n");
+    printf(" madtest x  rb    <size>... Read Bufr'd <size> bytes from device x\n");
+    printf(" madtest x  wb    <size> {data}... Write Bufr'd <size> bytes {data}  to device x\n");
     //printf(" madtest x  rba   <size>... Read <size> bytes bufr'd from device x\n");
     //printf(" madtest x  wba   <size> {data}... Write <size> bytes {data} bufr'd to device x\n");
-    printf(" madtest x  rbq   <size>... Read <size> bytes bufr'd from device x queued\n");
-    printf(" madtest x  wbq   <size> {data}... Write <size> bytes {data} bufr'd to dev x q'd\n");
-    printf(" madtest x  rdr   <size> <offset>... Read <size> pages from device x at <offset>n");
+    printf(" madtest x  rbq   <size>... Read Bufr'd Queued <size> bytes from device x \n");
+    printf(" madtest x  wbq   <size> {data}... Write Bufr'd Q'd <size> bytes {data} to dev x\n");
+    printf(" madtest x  rdr   <size> <offset>... Read <size> pages from device x at <offset>\n");
     printf(" madtest x  wrr   <size> <offset> {data}... Write <size> pages {data} at <offset> to dev x\n");
     //printf(" madtest x  rdi  <size> <offset>...  Read <size> pages Direct-IO from device x at <offset>\n");
     //printf(" madtest x  wdi  <size>  Write <size> pages Direct-IO to device x at <offset> {data}\n");
@@ -389,10 +403,8 @@ void display_help()
     //printf(" madtest x  piw   <size> {data}... Write <size> bytes to device x PIO regn\n");
     printf(" madtest x  rd    <size> <offset>... Dma-Read <size> bytes from device x\n");
     printf(" madtest x  wd    <size> <offset>... Dma-Write <size> bytes to device x\n");
-    //printf(" madtest x  arc   <sector>.... Align Read Cache on device x to <sector>\n");
-    //printf(" madtest x  awc   <sector>.... Align Write Cache on device x to <sector>\n");
-    //printf(" madtest x  prc   Pull (through) Read Cache <--- device x\n");
-    //printf(" madtest x  pwc   Push (through) Write Cache ---> device x\n");
+    printf(" madtest x  prc   Pull (through) Read Cache <--- device x\n");
+    printf(" madtest x  pwc   Push (through) Write Cache ---> device x\n");
     printf("\n");
     return;
 }
@@ -409,6 +421,7 @@ int rc = 0;
 ssize_t iocount = 0;
 
 ssize_t offsetr;
+size_t byte_indx = 0;
 MADCTLPARMS MadCtlParms;
 CACHE_TRANSFER cache_transfer;
 //void* pbufr;
@@ -427,14 +440,17 @@ char data[11];
             break;
 
 	case kINI:
-	    rc = ioctl(fd, MADDEV_IOCTL_INIT, NULL);
+	    rc = -ENOSYS;
+	    //rc = ioctl(fd, MADDEV_IOCTL_INIT, NULL);
 	    break;
 
 	case kRST:
+	    //rc = -ENOSYS;
+	    //break;
 	    rc = ioctl(fd, MADDEV_IOCTL_RESET, NULL);
-	    if (pDevData != NULL)
-	        {memset(pDevData, '.', 
-	                (MAD_SAFE_MMAP_SIZE - MAD_DEVICE_DATA_OFFSET));}
+	    //if (pDevData != NULL)
+	    //    {memset(pDevData, '.', 
+	    //            (MAD_SAFE_MMAP_SIZE - MAD_DEVICE_DATA_OFFSET));}
 	    break;
                                     
         case kRB:
@@ -598,7 +614,7 @@ char data[11];
             cache_transfer.length = MAD_CACHE_SIZE_BYTES;
 	    rc = ioctl(fd, MADDEV_IOCTL_PULL_READ_CACHE, &cache_transfer);
 	    if (rc == 0)
-                {fprintf(stderr, "Pull read cache completes: %d bytes...\n%s\n",
+                {fprintf(stderr, "Pull read cache completes: %ld bytes...\n%s\n",
                          cache_transfer.length, cache_transfer.databufr);}
 	    break;
 
@@ -618,6 +634,16 @@ char data[11];
 
 	case kAWC:
 	    rc = ioctl(fd, MADDEV_IOCTL_ALIGN_WRITE_CACHE, val);
+	    break;
+	    
+	case kSRX:
+	    byte_indx = (val / 16) * 16;
+	    rc = ioctl(fd, MADDEV_IOCTL_SET_READ_INDX, byte_indx);
+	    break;
+
+	case kSWX:
+	    byte_indx = (val / 16) * 16;
+	    rc = ioctl(fd, MADDEV_IOCTL_SET_WRITE_INDX, byte_indx);
 	    break;
 
 	/*case kGEN: //get int-enable

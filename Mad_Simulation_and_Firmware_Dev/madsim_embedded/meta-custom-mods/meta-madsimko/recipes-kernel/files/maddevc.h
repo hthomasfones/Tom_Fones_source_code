@@ -45,7 +45,7 @@
 #define _CDEV_
 #define _KERNEL_MODULE_
 #define  MAD_NUM_MSI_IRQS  2
-//#define _MAD_SIMULATION_MODE_
+#define _MAD_SIMULATION_MODE_
 
 #include <linux/ioctl.h> /* needed for the _IOW etc stuff used later */
 #include <linux/device.h>
@@ -161,6 +161,6 @@ int maddevc_free_xfer_memory(struct mad_dev_obj *pmaddev);
 
 #ifdef _MAD_SIMULATION_MODE_
 //Alias the pci functions to the simulator replacements
-#include "sim_aliases.h"
+#include "madsim_aliases.h"
 #endif //_MAD_SIMULATION_MODE_
 #endif /* _MADDEVC_H_ */

@@ -1,0 +1,12 @@
+diff --git a/drivers/clk/keystone/sci-clk.c b/drivers/clk/keystone/sci-clk.c
+index eb2ef44869b2..1f6173333e32 100644
+--- a/drivers/clk/keystone/sci-clk.c
++++ b/drivers/clk/keystone/sci-clk.c
+@@ -412,6 +412,7 @@ static int ti_sci_init_clocks(struct sci_clk_provider *p)
+ 
+ static const struct of_device_id ti_sci_clk_of_match[] = {
+ 	{ .compatible = "ti,k2g-sci-clk" },
++        { .compatible = "ti,k3-sci-clk" },
+ 	{ /* Sentinel */ },
+ };
+ MODULE_DEVICE_TABLE(of, ti_sci_clk_of_match);

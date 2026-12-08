@@ -44,7 +44,7 @@
 
 #define _BLOCKIO_
 #define _KERNEL_MODULE_
-//#define _MAD_SIMULATION_MODE_
+#define _MAD_SIMULATION_MODE_
 #define  MAD_NUM_MSI_IRQS    8
 
 #include <linux/ioctl.h> /* needed for the _IOW etc stuff used later */
@@ -770,7 +770,7 @@ maddevb_handle_zoned(struct maddevb_cmd *cmd,
 //
 #ifdef _MAD_SIMULATION_MODE_
 //Alias the pci functions to the simulator replacements
-#include "sim_aliases.h"
+#include "madsim_aliases.h"
 #endif //_MAD_SIMULATION_MODE_
 //
 #endif /* _MADDEVB_H_ */

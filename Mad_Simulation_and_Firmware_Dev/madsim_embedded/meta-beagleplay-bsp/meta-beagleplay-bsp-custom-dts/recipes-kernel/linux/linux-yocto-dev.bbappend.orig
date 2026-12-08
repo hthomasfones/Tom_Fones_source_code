@@ -1,0 +1,8 @@
+# Modifying the dts file
+
+FILESYSTEM_EXTRAPATHS:prepend = "${THISDIR}/files:"
+
+FILESEXTRAPATHS:prepend := "${THISDIR}/files:"
+
+#SRC_URI:append = " file://0001-dts-reserve-mem.patch"
+

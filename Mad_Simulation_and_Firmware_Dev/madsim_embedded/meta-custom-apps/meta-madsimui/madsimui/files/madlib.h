@@ -112,13 +112,17 @@ int MapDeviceIoOfset(void **ppIoOfset, int write, int fd)
 void DisplayDevRegs(PMADREGS pmadregs)
 {
     fprintf(stderr, "Current device registers at: %p\n", pmadregs);
-    fprintf(stderr, "Devnum=x%X MesgID=0x%X Control=0x%X Status=0x%X IntEnable=0x%X IntID=0x%X\n",
-    		(unsigned int)pmadregs->Devnum, (unsigned int)pmadregs->MesgID,
-    		(unsigned int)pmadregs->Control, (unsigned int)pmadregs->Status,
-		(unsigned int)pmadregs->IntEnable, (unsigned int)pmadregs->IntID);
-    fprintf(stderr, "ReadDX=0x%X  WriteDX=0x%X  ReadCacheDx=0x%X  WriteCacheDx=0x%X  PwrState=0x%X\n",
-    		(unsigned int)pmadregs->ByteIndxRd, (unsigned int)pmadregs->ByteIndxWr,
-			(unsigned int)pmadregs->CacheIndxRd, (unsigned int)pmadregs->CacheIndxWr, (unsigned int)pmadregs->PowerState);
+    fprintf(stderr, 
+            "Devnum=x%X MesgID=x%X Control=x%X Status=x%X IntEnable=x%X IntID=x%X\n",
+    	    (unsigned int)pmadregs->Devnum, (unsigned int)pmadregs->MesgID,
+    	    (unsigned int)pmadregs->Control, (unsigned int)pmadregs->Status,
+	    (unsigned int)pmadregs->IntEnable, (unsigned int)pmadregs->IntID);
+    fprintf(stderr,
+            "ReadDX=x%X  WriteDX=x%X  ReadCacheDx=x%X  WriteCacheDx=x%X  HostPA=%p x%X:%X\n",
+   	    (unsigned int)pmadregs->ByteIndxRd, (unsigned int)pmadregs->ByteIndxWr,
+	    (unsigned int)pmadregs->CacheIndxRd, (unsigned int)pmadregs->CacheIndxWr, 
+	    (void *)pmadregs->HostPA, (ULONG)(pmadregs->HostPA >> 32), 
+	    (ULONG)(pmadregs->HostPA & 0x00000000FFFFFFFF));
 
     return;
 }

@@ -1,0 +1,18 @@
+# POKY_BBLAYERS_CONF_VERSION is increased each time build/conf/bblayers.conf
+# changes incompatibly
+POKY_BBLAYERS_CONF_VERSION = "2"
+
+BBPATH = "${TOPDIR}"
+BBFILES ?= ""
+
+BBLAYERS ?= " \
+  /home/htfones/GIT/yocto/poky/meta \
+  /home/htfones/GIT/yocto/poky/meta-poky \
+  /home/htfones/GIT/yocto/poky/meta-arm/meta-arm-toolchain \
+  /home/htfones/GIT/yocto/poky/meta-arm/meta-arm \
+  /home/htfones/GIT/yocto/poky/meta-custom-apps \
+  /home/htfones/GIT/yocto/poky/meta-bb/meta-bb-bsp \
+  /home/htfones/GIT/yocto/poky/meta-bb/meta-bb-bsp-custom-dts \
+  /home/htfones/GIT/yocto/poky/meta-bb/meta-bb-bsp-custom-kernel \
+  /home/htfones/GIT/yocto/poky/meta-custom-mods \
+  "

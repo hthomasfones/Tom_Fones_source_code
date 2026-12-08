@@ -817,7 +817,6 @@ static int madbus_init_register_bus_device(struct device *pbusroot)
         }
 
 dev_add:;            
-    //return device_register(pbusroot);
     rc = device_add(pbusroot);
 	if (rc != 0)
         {
@@ -833,6 +832,7 @@ err_put_dev:;
     if (rc != 0)
         {put_device(pbusroot);} //Decrement the refcount after device_initialize(pbusroot);
 
+    PERR("madbus:madbus_init_register_bus_device returning rc=%d\n", rc);
     return rc;
 }
 

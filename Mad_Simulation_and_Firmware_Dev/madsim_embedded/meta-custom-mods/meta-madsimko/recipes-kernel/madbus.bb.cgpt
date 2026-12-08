@@ -1,0 +1,43 @@
+SUMMARY = "Recipe for the kernel crash module - madbus.ko"
+DESCRIPTION = "Recipe for the kernel bus-simulation module - madbus.ko"
+
+LICENSE = "MIT"
+
+LIC_FILES_CHKSUM = "file://${COMMON_LICENSE_DIR}/MIT;md5=0835ade698e0bcf8506ecda2f7b4f302"
+
+PACKAGE_ARCH = "${MACHINE_ARCH}"
+
+DEPENDS = "virtual/kernel"
+inherit module
+
+SRC_URI = "file://madbusmain.c    \
+           file://mbdevthread.c   \
+           file://madbus.h        \
+           file://maddefs.h       \
+           file://madbusioctls.h  \   
+           file://madkonsts.h     \   
+           file://simdrvrlib.h    \   
+           file://Makefile"
+
+S = "${WORKDIR}"
+
+# The inherit of module.bbclass will automatically name module packages with
+# "kernel-module-" prefix as required by the oe-core build environment.
+#RPROVIDES:${PN} += " kernel-module-madbus"
+
+do_compile() {
+    oe_runmake KERNEL_SRC=${STAGING_KERNEL_DIR}
+}
+
+do_install() {
+    install -d ${D}/lib/modules/${KERNEL_VERSION}/extra/
+    install -m 0644 ${B}/madbus.ko ${D}/lib/modules/${KERNEL_VERSION}/extra/
+}
+
+FILES:kernel-module-madbus = "lib/modules/${KERNEL_VERSION}/extra/madbus.ko"
+
+# Make sure the kernel module gets packaged
+FILES:${PN} += "/lib/modules/${KERNEL_VERSION}/extra/madbus.ko"
+
+# override QA check error about missing symbol references (common in out-of-tree modules)
+INSANE_SKIP:${PN} += "moduleref"

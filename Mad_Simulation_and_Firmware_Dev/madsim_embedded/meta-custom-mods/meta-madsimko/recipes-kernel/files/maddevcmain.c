@@ -55,7 +55,9 @@ module_param(maddev_max_devs, int, 0444);
 int maddev_nbr_devs = MADDEV_NBR_DEVS;	/* number of bare maddev devices */
 module_param(maddev_nbr_devs, int, 0444);
 
-int mad_pci_devid = MAD_PCI_CHAR_INT_DEVICE_ID;
+//We have broken Legacy Ints in the real-mode FPGA device
+//int mad_pci_devid = MAD_PCI_CHAR_INT86_DEVICE_ID;
+int mad_pci_devid = MAD_PCI_CHAR_MSI_DEVICE_ID;
 module_param(mad_pci_devid, int, 0444);
 
 MODULE_AUTHOR("H. Thomas Fones");
@@ -81,7 +83,7 @@ static struct class *mad_class = NULL;
 // The structures & entry points general to a pci module
 static struct pci_device_id mad_pci_ids[] =
 {
-	{ PCI_DEVICE(MAD_PCI_VENDOR_ID, MAD_PCI_CHAR_INT_DEVICE_ID), },
+	{ PCI_DEVICE(MAD_PCI_VENDOR_ID, MAD_PCI_CHAR_INT86_DEVICE_ID), },
 	{ PCI_DEVICE(MAD_PCI_VENDOR_ID, MAD_PCI_CHAR_MSI_DEVICE_ID), },
 	{ 0, } 	//{ PCI_DEVICE(0, 0) }, //doesn't work
 };
@@ -416,6 +418,7 @@ long maddevc_ioctl(struct file *fp, unsigned int cmd, unsigned long arg)
             maddev_acquire_lock_disable_ints(&pmaddev->devlock, &flags1);
             memcpy_fromio(&MadRegs, pmadregs, sizeof(MADREGS));
             maddev_enable_ints_release_lock(&pmaddev->devlock, &flags1);
+            mutex_unlock(&pmaddev->devmutex);
 
             remains =
 		    copy_to_user(&pCtlParms->MadRegs, &MadRegs, sizeof(MADREGS)); //possibly paged memory - copy outside of spinlock
@@ -486,7 +489,8 @@ long maddevc_ioctl(struct file *fp, unsigned int cmd, unsigned long arg)
                  (int)pmaddev->devnum, retval);
 	    }
 
-    mutex_unlock(&pmaddev->devmutex);
+    if (mutex_is_locked(&pmaddev->devmutex)) 
+        mutex_unlock(&pmaddev->devmutex);
 
 	return retval;
 }

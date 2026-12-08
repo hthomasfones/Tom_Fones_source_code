@@ -7,6 +7,9 @@ LIC_FILES_CHKSUM = "file://${COMMON_LICENSE_DIR}/MIT;md5=0835ade698e0bcf8506ecda
 
 DEPENDS += "libaio"
 
+#Used for a native-host builds
+BBCLASSEXTEND = "native"
+
 SRC_URI = "file://madsimui.cpp  \
            file://madtest.cpp   \
            file://madtestb.cpp  \

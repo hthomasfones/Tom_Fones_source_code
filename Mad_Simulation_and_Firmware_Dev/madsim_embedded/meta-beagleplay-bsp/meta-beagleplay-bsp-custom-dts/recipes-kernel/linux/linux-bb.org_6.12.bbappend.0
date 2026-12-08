@@ -1,0 +1,31 @@
+
+# Only apply on BeaglePlay
+COMPATIBLE_MACHINE = "beagleplay"
+PACKAGE_ARCH = "${MACHINE_ARCH}"
+
+# Look for extra files in this layer
+FILESEXTRAPATHS:prepend := "${THISDIR}/files:"
+
+SRC_URI:append:beagleplay = " file://k3-am625-beagleplay.dts"
+#
+# Ship our custom DTS alongside the kernel build
+###SRC_URI:append:beagleplay = " file://k3-am625-beagleplay-custom-res-mem.dts"
+
+# Drop the DTS into the kernel source tree where the DTBs are built.
+# Use :append:beagleplay so it only runs for this machine.
+do_configure:append:beagleplay() {
+    install -Dm0644 ${WORKDIR}/k3-am625-beagleplay.dts \
+        ${S}/arch/arm64/boot/dts/ti/k3-am625-beagleplay.dts  
+}
+
+# Make sure the kernel type matches what is copied (Image vs zImage)
+#KERNEL_IMAGETYPE = "Image"
+
+#KERNEL_DEVICETREE:beagleplay = "ti/k3-am625-beagleplay.dtb"
+
+# Build our DTB in addition to the kernel’s standard set
+###KERNEL_DEVICETREE:append:beagleplay = " ti/k3-am625-beagleplay-custom-res-mem.dtb"
+
+# Relax a couple of common DTC warnings without replacing upstream flags
+DTC_FLAGS:append = " -Wno-unit_address_vs_reg -Wno-simple_bus_reg"
+

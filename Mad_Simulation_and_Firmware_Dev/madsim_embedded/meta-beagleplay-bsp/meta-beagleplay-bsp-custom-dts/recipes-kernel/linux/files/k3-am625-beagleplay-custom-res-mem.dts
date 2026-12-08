@@ -1,0 +1,59 @@
+/dts-v1/;
+
+#include "k3-am625-beagleplay.dts"
+
+/ {
+  /* nothing at top-level */
+};
+
+/* Re-open the existing reserved-memory node by absolute path */
+&{/reserved-memory} {
+	/* Add a new reserved region */
+	/* ---------- 1) Add the reserved pools ---------- */
+	//madpool@9f000000 {
+	//	compatible = "shared-dma-pool";
+	//	reg = <0x0 0x9f000000 0x0 0x01000000>; /* 16 MiB */
+	//	no-map; /* */
+        /* Fixed reserve of  65 * 3 MiB (0x0C300000) */
+        
+        madbus_priv0: madbus-priv0@98000000
+            {
+            compatible = "shared-dma-pool";
+            reg = <0x0 0x98000000 0x0 0x0c300000>; //(64 + 1 * 3)MiB rounded to 8Mib
+            no-map;                                // if we ioremap/vmap it
+            };
+               
+        /* Definition of shared reusable memory 33 * 3 MiB (0x06300000) */
+        /* reg = <...> vs size:alignment = <...> mutually exclusive */
+        madbus_shared0: madbus-shared@9f000000
+            {
+            compatible = "shared-dma-pool";
+            reusable;
+            //reg = <0x0 0x9f000000  0x0 0x06300000>; // 33*3MiB roundedup to 8-Mib
+            size = <0x0 0x06300000>;   // 33*3MiB roundedup to 8-Mib
+            alignment = <0x0 0x00800000>;   // 8 MiB
+            // omitting 'no-map' to have the pages linearly mapped (cpu addresses)
+            };           		
+	};
+	
+/* Defining consumer nodes for opening in kernel driver(s) ---------- */
+&{/} {
+	/* One device bound to the shared pool */
+	madbus_node_shared: madbus@0 {
+		compatible = "myco,madbus";
+		memory-region = <&madbus_shared0>;
+		memory-region-names = "shared";
+		dma-coherent;             /* keep if SoC + driver expect coherent DMA */
+		status = "okay";
+	};
+
+	/* Another device bound to the private pool */
+	madbus_node_priv: madbus@1 {
+		compatible = "myco,madbus";
+		memory-region = <&madbus_priv0>;
+		memory-region-names = "priv";
+		dma-coherent;
+		status = "okay";
+	};
+};
+
