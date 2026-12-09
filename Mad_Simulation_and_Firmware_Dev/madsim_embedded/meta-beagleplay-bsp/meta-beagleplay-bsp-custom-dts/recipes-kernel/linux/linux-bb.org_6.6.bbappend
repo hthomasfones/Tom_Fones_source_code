@@ -9,7 +9,6 @@ FILESEXTRAPATHS:prepend := "${THISDIR}/files:"
 SRC_URI:append:beagley-ai = " file://k3-am67a-beagley-ai.dts"
 #
 # Ship our custom DTS alongside the kernel build
-###SRC_URI:append:beagleplay = " file://k3-am625-beagleplay-custom-res-mem.dts"
 
 FILES:${KERNEL_PACKAGE_NAME}-image:append = " /boot/dtb"
 
@@ -26,7 +25,6 @@ KERNEL_IMAGETYPE = "Image"
 KERNEL_DEVICETREE:beagley-ai = "ti/k3-am67a-beagley-ai.dtb"
 
 # Build our DTB in addition to the kernel’s standard set
-###KERNEL_DEVICETREE:append:beagleplay = " ti/k3-am625-beagleplay-custom-res-mem.dtb"
 
 # Relax a couple of common DTC warnings without replacing upstream flags
 DTC_FLAGS:append = " -Wno-unit_address_vs_reg -Wno-simple_bus_reg"

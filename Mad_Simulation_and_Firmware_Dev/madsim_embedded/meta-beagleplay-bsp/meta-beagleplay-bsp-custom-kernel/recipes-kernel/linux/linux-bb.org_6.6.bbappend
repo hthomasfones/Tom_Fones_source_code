@@ -28,7 +28,6 @@ KCONFIG_FRAGMENTS:append = " nr-cpus.cfg \
 #Fix clock incimpatibility
 SRC_URI:append = " file://0001-ti-sci-clk-add-k3-compatible.patch"
 
-###SRC_URI:append = " file://0001-correct-wb-null-pointer.patch "
 SRC_URI:append = " file://0001-bgly-ai-export-contiguous.patch"
 
 # Only if defconfig is the minimal output of do_savedefconfig:

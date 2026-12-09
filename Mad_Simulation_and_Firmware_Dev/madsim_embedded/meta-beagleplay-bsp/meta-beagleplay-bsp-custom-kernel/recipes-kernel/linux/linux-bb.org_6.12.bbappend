@@ -12,7 +12,6 @@ SRC_URI:append = " file://nr-cpus.cfg"
 SRC_URI:append = " file://fixmap-lite.cfg"
 
 SRC_URI:append = " file://0001-bgly-ai-export-contiguous.patch"
-#                  file://0001-correct-wb-null-pointer.patch "
 
 # Use customized-saved file derived from .config
 ###SRC_URI:append = " file://defconfig"

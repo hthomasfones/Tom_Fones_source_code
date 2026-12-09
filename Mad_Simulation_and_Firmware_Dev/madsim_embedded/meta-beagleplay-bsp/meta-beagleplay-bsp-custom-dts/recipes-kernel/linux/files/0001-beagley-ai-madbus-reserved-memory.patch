@@ -1,0 +1,47 @@
+--- a/arch/arm64/boot/dts/ti/k3-am67a-beagley-ai.dts
++++ b/arch/arm64/boot/dts/ti/k3-am67a-beagley-ai.dts
+@@ -57,6 +57,21 @@
+ 			linux,cma-default;
+ 		};
+ 
++		/* MAD private reserved memory: 104 MiB */
++		madbus_priv0: madbus-priv0@b0000000 {
++			compatible = "shared-dma-pool";
++			reg = <0x0 0xb0000000 0x0 0x06800000>;
++			no-map;
++		};
++
++		/* MAD shared reusable memory: 56 MiB */
++		madbus_shared0: madbus-shared0 {
++			compatible = "shared-dma-pool";
++			reusable;
++			size = <0x0 0x03800000>;
++			alignment = <0x0 0x00800000>;
++		};
++
+ 		secure_tfa_ddr: tfa@9e780000 {
+ 			reg = <0x00 0x9e780000 0x00 0x80000>;
+ 			no-map;
+@@ -134,6 +149,22 @@
+ 		};
+ 	};
+ 
++	madbus_node_shared: madbus-node-shared {
++		compatible = "myco,madbus";
++		memory-region = <&madbus_shared0>;
++		madbus,mode = "shared";
++		dma-coherent;
++		status = "okay";
++	};
++
++	madbus_node_priv: madbus-node-priv {
++		compatible = "myco,madbus";
++		memory-region = <&madbus_priv0>;
++		madbus,mode = "priv";
++		dma-coherent;
++		status = "okay";
++	};
++
+ 	vsys_5v0: regulator-1 {
+ 		compatible = "regulator-fixed";
+ 		regulator-name = "vsys_5v0";
