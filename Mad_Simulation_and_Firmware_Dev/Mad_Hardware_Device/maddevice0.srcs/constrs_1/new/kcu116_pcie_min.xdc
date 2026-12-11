@@ -117,7 +117,7 @@ create_clock -period 3.333 -name dbg_clk [get_ports dbg_clk_p]
 # connect_debug_port dbg_hub/clk [get_nets {clk}]
 
 
-set_property C_CLK_INPUT_FREQ_HZ 100000000 [get_debug_cores dbg_hub]
-set_property C_ENABLE_CLK_DIVIDER false [get_debug_cores dbg_hub]
-set_property C_USER_SCAN_CHAIN 1 [get_debug_cores dbg_hub]
-connect_debug_port dbg_hub/clk [get_nets mad_bc_pcie_i/dbg_clk_wiz/inst/clk_out1_mad_bc_pcie_dbg_clk_wiz_0]
+# set_property C_CLK_INPUT_FREQ_HZ 100000000 [get_debug_cores dbg_hub]
+# set_property C_ENABLE_CLK_DIVIDER false [get_debug_cores dbg_hub]
+# set_property C_USER_SCAN_CHAIN 1 [get_debug_cores dbg_hub]
+# connect_debug_port dbg_hub/clk [get_nets mad_bc_pcie_i/dbg_clk_wiz/inst/clk_out1_mad_bc_pcie_dbg_clk_wiz_0]

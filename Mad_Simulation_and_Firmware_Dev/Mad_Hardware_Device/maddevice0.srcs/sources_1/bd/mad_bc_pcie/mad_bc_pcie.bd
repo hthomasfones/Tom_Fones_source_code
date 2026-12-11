@@ -18,13 +18,9 @@
       "dbg_clk_wiz": "",
       "xlconstant_0": "",
       "const_zero_wr_busy": "",
-      "ila_pciecore_cq": "",
       "device_wrapper": "",
-      "ila_devregs": "",
-      "ila_pciecore_cc": "",
-      "ila_pciecore_rq": "",
-      "ila_msi": "",
-      "dbg_tx_rd_data_slice": ""
+      "dbg_tx_rd_data_slice": "",
+      "ila_pcie_ltssm": ""
     },
     "interface_ports": {
       "pcie_refclk": {
@@ -269,7 +265,7 @@
             "value": "Custom"
           },
           "PF0_DEVICE_ID": {
-            "value": "2002"
+            "value": "1002"
           },
           "PF0_MSI_CAP_MULTIMSGCAP": {
             "value": "8_vectors"
@@ -448,39 +444,6 @@
         "parameters": {
           "CONST_VAL": {
             "value": "0"
-          }
-        }
-      },
-      "ila_pciecore_cq": {
-        "vlnv": "xilinx.com:ip:ila:6.2",
-        "ip_revision": "14",
-        "xci_name": "mad_bc_pcie_ila_1_1",
-        "xci_path": "ip/mad_bc_pcie_ila_1_1/mad_bc_pcie_ila_1_1.xci",
-        "inst_hier_path": "ila_pciecore_cq",
-        "parameters": {
-          "C_MONITOR_TYPE": {
-            "value": "Native"
-          },
-          "C_NUM_OF_PROBES": {
-            "value": "9"
-          },
-          "C_PROBE0_WIDTH": {
-            "value": "4"
-          },
-          "C_PROBE3_WIDTH": {
-            "value": "128"
-          },
-          "C_PROBE4_WIDTH": {
-            "value": "88"
-          },
-          "C_PROBE6_WIDTH": {
-            "value": "8"
-          },
-          "C_PROBE7_WIDTH": {
-            "value": "2"
-          },
-          "C_PROBE8_WIDTH": {
-            "value": "6"
           }
         }
       },
@@ -1154,243 +1117,6 @@
           }
         }
       },
-      "ila_devregs": {
-        "vlnv": "xilinx.com:ip:ila:6.2",
-        "ip_revision": "14",
-        "xci_name": "mad_bc_pcie_ila_0_2",
-        "xci_path": "ip/mad_bc_pcie_ila_0_2/mad_bc_pcie_ila_0_2.xci",
-        "inst_hier_path": "ila_devregs",
-        "parameters": {
-          "C_MONITOR_TYPE": {
-            "value": "Native"
-          },
-          "C_NUM_OF_PROBES": {
-            "value": "32"
-          },
-          "C_PROBE12_WIDTH": {
-            "value": "4"
-          },
-          "C_PROBE14_WIDTH": {
-            "value": "16"
-          },
-          "C_PROBE15_WIDTH": {
-            "value": "16"
-          },
-          "C_PROBE16_WIDTH": {
-            "value": "32"
-          },
-          "C_PROBE19_WIDTH": {
-            "value": "8"
-          },
-          "C_PROBE1_WIDTH": {
-            "value": "8"
-          },
-          "C_PROBE20_WIDTH": {
-            "value": "32"
-          },
-          "C_PROBE21_WIDTH": {
-            "value": "1"
-          },
-          "C_PROBE22_WIDTH": {
-            "value": "1"
-          },
-          "C_PROBE23_WIDTH": {
-            "value": "1"
-          },
-          "C_PROBE24_WIDTH": {
-            "value": "1"
-          },
-          "C_PROBE25_WIDTH": {
-            "value": "32"
-          },
-          "C_PROBE26_WIDTH": {
-            "value": "1"
-          },
-          "C_PROBE27_WIDTH": {
-            "value": "5"
-          },
-          "C_PROBE28_WIDTH": {
-            "value": "512"
-          },
-          "C_PROBE29_WIDTH": {
-            "value": "2"
-          },
-          "C_PROBE2_WIDTH": {
-            "value": "11"
-          },
-          "C_PROBE30_WIDTH": {
-            "value": "1"
-          },
-          "C_PROBE31_WIDTH": {
-            "value": "1"
-          },
-          "C_PROBE3_WIDTH": {
-            "value": "512"
-          },
-          "C_PROBE4_WIDTH": {
-            "value": "8"
-          },
-          "C_PROBE5_WIDTH": {
-            "value": "23"
-          },
-          "C_PROBE6_WIDTH": {
-            "value": "64"
-          }
-        }
-      },
-      "ila_pciecore_cc": {
-        "vlnv": "xilinx.com:ip:ila:6.2",
-        "ip_revision": "14",
-        "xci_name": "mad_bc_pcie_ila_0_3",
-        "xci_path": "ip/mad_bc_pcie_ila_0_3/mad_bc_pcie_ila_0_3.xci",
-        "inst_hier_path": "ila_pciecore_cc",
-        "parameters": {
-          "C_MONITOR_TYPE": {
-            "value": "Native"
-          },
-          "C_NUM_OF_PROBES": {
-            "value": "35"
-          },
-          "C_PROBE10_WIDTH": {
-            "value": "4"
-          },
-          "C_PROBE11_WIDTH": {
-            "value": "33"
-          },
-          "C_PROBE14_WIDTH": {
-            "value": "5"
-          },
-          "C_PROBE17_WIDTH": {
-            "value": "32"
-          },
-          "C_PROBE18_WIDTH": {
-            "value": "32"
-          },
-          "C_PROBE19_WIDTH": {
-            "value": "1"
-          },
-          "C_PROBE20_WIDTH": {
-            "value": "1"
-          },
-          "C_PROBE21_WIDTH": {
-            "value": "1"
-          },
-          "C_PROBE22_WIDTH": {
-            "value": "1"
-          },
-          "C_PROBE23_WIDTH": {
-            "value": "32"
-          },
-          "C_PROBE24_WIDTH": {
-            "value": "1"
-          },
-          "C_PROBE25_WIDTH": {
-            "value": "32"
-          },
-          "C_PROBE26_WIDTH": {
-            "value": "32"
-          },
-          "C_PROBE27_WIDTH": {
-            "value": "2"
-          },
-          "C_PROBE28_WIDTH": {
-            "value": "1"
-          },
-          "C_PROBE29_WIDTH": {
-            "value": "5"
-          },
-          "C_PROBE30_WIDTH": {
-            "value": "1"
-          },
-          "C_PROBE31_WIDTH": {
-            "value": "1"
-          },
-          "C_PROBE32_WIDTH": {
-            "value": "1"
-          },
-          "C_PROBE33_WIDTH": {
-            "value": "1"
-          },
-          "C_PROBE34_WIDTH": {
-            "value": "6"
-          },
-          "C_PROBE6_WIDTH": {
-            "value": "16"
-          },
-          "C_PROBE7_WIDTH": {
-            "value": "8"
-          },
-          "C_PROBE8_WIDTH": {
-            "value": "23"
-          },
-          "C_PROBE9_WIDTH": {
-            "value": "128"
-          }
-        }
-      },
-      "ila_pciecore_rq": {
-        "vlnv": "xilinx.com:ip:ila:6.2",
-        "ip_revision": "14",
-        "xci_name": "mad_bc_pcie_ila_0_4",
-        "xci_path": "ip/mad_bc_pcie_ila_0_4/mad_bc_pcie_ila_0_4.xci",
-        "inst_hier_path": "ila_pciecore_rq",
-        "parameters": {
-          "C_MONITOR_TYPE": {
-            "value": "Native"
-          },
-          "C_NUM_OF_PROBES": {
-            "value": "8"
-          },
-          "C_PROBE3_WIDTH": {
-            "value": "4"
-          },
-          "C_PROBE4_WIDTH": {
-            "value": "128"
-          },
-          "C_PROBE5_WIDTH": {
-            "value": "62"
-          },
-          "C_PROBE6_WIDTH": {
-            "value": "8"
-          }
-        }
-      },
-      "ila_msi": {
-        "vlnv": "xilinx.com:ip:ila:6.2",
-        "ip_revision": "14",
-        "xci_name": "mad_bc_pcie_ila_msi_0",
-        "xci_path": "ip/mad_bc_pcie_ila_msi_0/mad_bc_pcie_ila_msi_0.xci",
-        "inst_hier_path": "ila_msi",
-        "parameters": {
-          "C_DATA_DEPTH": {
-            "value": "1024"
-          },
-          "C_MONITOR_TYPE": {
-            "value": "Native"
-          },
-          "C_NUM_OF_PROBES": {
-            "value": "6"
-          },
-          "C_PROBE0_WIDTH": {
-            "value": "4"
-          },
-          "C_PROBE1_WIDTH": {
-            "value": "12"
-          },
-          "C_PROBE2_WIDTH": {
-            "value": "32"
-          },
-          "C_PROBE3_WIDTH": {
-            "value": "8"
-          },
-          "C_PROBE4_WIDTH": {
-            "value": "1"
-          },
-          "C_PROBE5_WIDTH": {
-            "value": "1"
-          }
-        }
-      },
       "dbg_tx_rd_data_slice": {
         "vlnv": "xilinx.com:ip:xlslice:1.0",
         "ip_revision": "3",
@@ -1409,6 +1135,54 @@
           },
           "DOUT_WIDTH": {
             "value": "32"
+          }
+        }
+      },
+      "ila_pcie_ltssm": {
+        "vlnv": "xilinx.com:ip:ila:6.2",
+        "ip_revision": "14",
+        "xci_name": "mad_bc_pcie_ila_pcie_ltssm_0",
+        "xci_path": "ip/mad_bc_pcie_ila_pcie_ltssm_0/mad_bc_pcie_ila_pcie_ltssm_0.xci",
+        "inst_hier_path": "ila_pcie_ltssm",
+        "parameters": {
+          "C_ADV_TRIGGER": {
+            "value": "true"
+          },
+          "C_DATA_DEPTH": {
+            "value": "16384"
+          },
+          "C_EN_STRG_QUAL": {
+            "value": "1"
+          },
+          "C_MONITOR_TYPE": {
+            "value": "Native"
+          },
+          "C_NUM_OF_PROBES": {
+            "value": "8"
+          },
+          "C_PROBE0_WIDTH": {
+            "value": "6"
+          },
+          "C_PROBE1_WIDTH": {
+            "value": "1"
+          },
+          "C_PROBE2_WIDTH": {
+            "value": "1"
+          },
+          "C_PROBE3_WIDTH": {
+            "value": "1"
+          },
+          "C_PROBE4_WIDTH": {
+            "value": "1"
+          },
+          "C_PROBE5_WIDTH": {
+            "value": "2"
+          },
+          "C_PROBE6_WIDTH": {
+            "value": "3"
+          },
+          "C_PROBE7_WIDTH": {
+            "value": "8"
           }
         }
       }
@@ -1448,233 +1222,191 @@
       },
       "dbg_clk_wiz_clk_out1": {
         "ports": [
-          "dbg_clk_wiz/clk_out1"
+          "dbg_clk_wiz/clk_out1",
+          "ila_pcie_ltssm/clk"
         ]
       },
       "dbg_tx_rd_data_slice_Dout": {
         "ports": [
-          "dbg_tx_rd_data_slice/Dout",
-          "ila_pciecore_cc/probe26"
+          "dbg_tx_rd_data_slice/Dout"
         ]
       },
       "device_wrapper_cfg_interrupt_msi_function_number": {
         "ports": [
           "device_wrapper/cfg_interrupt_msi_function_number",
-          "pcie4_uscale_plus_0/cfg_interrupt_msi_function_number",
-          "ila_msi/probe3"
+          "pcie4_uscale_plus_0/cfg_interrupt_msi_function_number"
         ]
       },
       "device_wrapper_cfg_interrupt_msi_int": {
         "ports": [
           "device_wrapper/cfg_interrupt_msi_int",
-          "pcie4_uscale_plus_0/cfg_interrupt_msi_int",
-          "ila_msi/probe2"
+          "pcie4_uscale_plus_0/cfg_interrupt_msi_int"
         ]
       },
       "device_wrapper_compl_done": {
         "ports": [
-          "device_wrapper/compl_done",
-          "ila_pciecore_cc/probe3"
+          "device_wrapper/compl_done"
         ]
       },
       "device_wrapper_dbg_axiw_pending": {
         "ports": [
-          "device_wrapper/dbg_axiw_pending",
-          "ila_devregs/probe17"
+          "device_wrapper/dbg_axiw_pending"
         ]
       },
       "device_wrapper_dbg_bufrd_go_pulse": {
         "ports": [
-          "device_wrapper/dbg_bufrd_go_pulse",
-          "ila_devregs/probe13"
+          "device_wrapper/dbg_bufrd_go_pulse"
         ]
       },
       "device_wrapper_dbg_bufrd_input_start": {
         "ports": [
-          "device_wrapper/dbg_bufrd_start",
-          "ila_pciecore_rq/probe7"
+          "device_wrapper/dbg_bufrd_start"
         ]
       },
       "device_wrapper_dbg_devnum": {
         "ports": [
-          "device_wrapper/dbg_devnum",
-          "ila_devregs/probe20"
+          "device_wrapper/dbg_devnum"
         ]
       },
       "device_wrapper_dbg_live_wr_en": {
         "ports": [
-          "device_wrapper/dbg_live_wr_en",
-          "ila_devregs/probe18"
+          "device_wrapper/dbg_live_wr_en"
         ]
       },
       "device_wrapper_dbg_rd_bar_region": {
         "ports": [
-          "device_wrapper/dbg_rd_bar_region",
-          "ila_devregs/probe29",
-          "ila_pciecore_cc/probe27"
+          "device_wrapper/dbg_rd_bar_region"
         ]
       },
       "device_wrapper_dbg_rd_data_in": {
         "ports": [
-          "device_wrapper/dbg_rd_data_in",
-          "ila_pciecore_cc/probe23"
+          "device_wrapper/dbg_rd_data_in"
         ]
       },
       "device_wrapper_dbg_rd_data_s0": {
         "ports": [
-          "device_wrapper/dbg_rd_data_s0",
-          "ila_pciecore_cc/probe18"
+          "device_wrapper/dbg_rd_data_s0"
         ]
       },
       "device_wrapper_dbg_rd_data_s0_hi": {
         "ports": [
-          "device_wrapper/dbg_rd_data_s0_hi",
-          "ila_pciecore_cc/probe25"
+          "device_wrapper/dbg_rd_data_s0_hi"
         ]
       },
       "device_wrapper_dbg_rd_data_state": {
         "ports": [
-          "device_wrapper/dbg_rd_data_state",
-          "ila_pciecore_cc/probe24"
+          "device_wrapper/dbg_rd_data_state"
         ]
       },
       "device_wrapper_dbg_regs_araddr": {
         "ports": [
-          "device_wrapper/dbg_regs_araddr",
-          "ila_devregs/probe15"
+          "device_wrapper/dbg_regs_araddr"
         ]
       },
       "device_wrapper_dbg_regs_arready": {
         "ports": [
-          "device_wrapper/dbg_regs_arready",
-          "ila_pciecore_cc/probe15",
-          "ila_devregs/probe22"
+          "device_wrapper/dbg_regs_arready"
         ]
       },
       "device_wrapper_dbg_regs_arvalid": {
         "ports": [
-          "device_wrapper/dbg_regs_arvalid",
-          "ila_pciecore_cc/probe12",
-          "ila_devregs/probe21"
+          "device_wrapper/dbg_regs_arvalid"
         ]
       },
       "device_wrapper_dbg_regs_awaddr": {
         "ports": [
-          "device_wrapper/dbg_regs_awaddr",
-          "ila_devregs/probe14"
+          "device_wrapper/dbg_regs_awaddr"
         ]
       },
       "device_wrapper_dbg_regs_awready": {
         "ports": [
-          "device_wrapper/dbg_regs_awready",
-          "ila_devregs/probe9"
+          "device_wrapper/dbg_regs_awready"
         ]
       },
       "device_wrapper_dbg_regs_awvalid": {
         "ports": [
-          "device_wrapper/dbg_regs_awvalid",
-          "ila_devregs/probe8"
+          "device_wrapper/dbg_regs_awvalid"
         ]
       },
       "device_wrapper_dbg_regs_rdata": {
         "ports": [
-          "device_wrapper/dbg_regs_rdata",
-          "ila_pciecore_cc/probe17",
-          "ila_devregs/probe25"
+          "device_wrapper/dbg_regs_rdata"
         ]
       },
       "device_wrapper_dbg_regs_rready": {
         "ports": [
-          "device_wrapper/dbg_regs_rready",
-          "ila_devregs/probe24"
+          "device_wrapper/dbg_regs_rready"
         ]
       },
       "device_wrapper_dbg_regs_rvalid": {
         "ports": [
-          "device_wrapper/dbg_regs_rvalid",
-          "ila_pciecore_cc/probe16",
-          "ila_devregs/probe23"
+          "device_wrapper/dbg_regs_rvalid"
         ]
       },
       "device_wrapper_dbg_regs_wdata": {
         "ports": [
-          "device_wrapper/dbg_regs_wdata",
-          "ila_devregs/probe16"
+          "device_wrapper/dbg_regs_wdata"
         ]
       },
       "device_wrapper_dbg_regs_wready": {
         "ports": [
-          "device_wrapper/dbg_regs_wready",
-          "ila_devregs/probe11"
+          "device_wrapper/dbg_regs_wready"
         ]
       },
       "device_wrapper_dbg_regs_wstrb": {
         "ports": [
-          "device_wrapper/dbg_regs_wstrb",
-          "ila_devregs/probe12"
+          "device_wrapper/dbg_regs_wstrb"
         ]
       },
       "device_wrapper_dbg_regs_wvalid": {
         "ports": [
-          "device_wrapper/dbg_regs_wvalid",
-          "ila_devregs/probe10"
+          "device_wrapper/dbg_regs_wvalid"
         ]
       },
       "device_wrapper_dbg_req_compl_wd_q": {
         "ports": [
-          "device_wrapper/dbg_req_compl_wd_q",
-          "ila_pciecore_cc/probe19"
+          "device_wrapper/dbg_req_compl_wd_q"
         ]
       },
       "device_wrapper_dbg_req_compl_wd_qq": {
         "ports": [
-          "device_wrapper/dbg_req_compl_wd_qq",
-          "ila_pciecore_cc/probe20"
+          "device_wrapper/dbg_req_compl_wd_qq"
         ]
       },
       "device_wrapper_dbg_req_compl_wd_qqq": {
         "ports": [
-          "device_wrapper/dbg_req_compl_wd_qqq",
-          "ila_pciecore_cc/probe21"
+          "device_wrapper/dbg_req_compl_wd_qqq"
         ]
       },
       "device_wrapper_dbg_req_compl_wd_qqqq": {
         "ports": [
-          "device_wrapper/dbg_req_compl_wd_qqqq",
-          "ila_pciecore_cc/probe22"
+          "device_wrapper/dbg_req_compl_wd_qqqq"
         ]
       },
       "device_wrapper_dbg_rq_state": {
         "ports": [
-          "device_wrapper/dbg_rq_state",
-          "ila_pciecore_rq/probe6"
+          "device_wrapper/dbg_rq_state"
         ]
       },
       "device_wrapper_dbg_rx_state": {
         "ports": [
-          "device_wrapper/dbg_rx_state",
-          "ila_devregs/probe19"
+          "device_wrapper/dbg_rx_state"
         ]
       },
       "device_wrapper_dbg_tx_rd_addr": {
         "ports": [
-          "device_wrapper/dbg_tx_rd_addr",
-          "ila_pciecore_cc/probe14",
-          "ila_devregs/probe27"
+          "device_wrapper/dbg_tx_rd_addr"
         ]
       },
       "device_wrapper_dbg_tx_rd_data": {
         "ports": [
           "device_wrapper/dbg_tx_rd_data",
-          "ila_devregs/probe28",
           "dbg_tx_rd_data_slice/Din"
         ]
       },
       "device_wrapper_dbg_tx_rd_en": {
         "ports": [
-          "device_wrapper/dbg_tx_rd_en",
-          "ila_pciecore_cc/probe13",
-          "ila_devregs/probe26"
+          "device_wrapper/dbg_tx_rd_en"
         ]
       },
       "device_wrapper_m_axis_rc_tready": {
@@ -1685,140 +1417,117 @@
       },
       "device_wrapper_req_addr": {
         "ports": [
-          "device_wrapper/req_addr",
-          "ila_devregs/probe5",
-          "ila_pciecore_cc/probe8"
+          "device_wrapper/req_addr"
         ]
       },
       "device_wrapper_req_be": {
         "ports": [
-          "device_wrapper/req_be",
-          "ila_devregs/probe4"
+          "device_wrapper/req_be"
         ]
       },
       "device_wrapper_req_compl": {
         "ports": [
-          "device_wrapper/req_compl",
-          "ila_pciecore_cc/probe4"
+          "device_wrapper/req_compl"
         ]
       },
       "device_wrapper_req_compl_wd": {
         "ports": [
-          "device_wrapper/req_compl_wd",
-          "ila_pciecore_cc/probe5",
-          "ila_devregs/probe30"
+          "device_wrapper/req_compl_wd"
         ]
       },
       "device_wrapper_req_rid": {
         "ports": [
-          "device_wrapper/req_rid",
-          "ila_pciecore_cc/probe6"
+          "device_wrapper/req_rid"
         ]
       },
       "device_wrapper_req_tag": {
         "ports": [
-          "device_wrapper/req_tag",
-          "ila_pciecore_cc/probe7"
+          "device_wrapper/req_tag"
         ]
       },
       "device_wrapper_s_axis_cc_tdata": {
         "ports": [
           "device_wrapper/s_axis_cc_tdata",
-          "pcie4_uscale_plus_0/s_axis_cc_tdata",
-          "ila_pciecore_cc/probe9"
+          "pcie4_uscale_plus_0/s_axis_cc_tdata"
         ]
       },
       "device_wrapper_s_axis_cc_tkeep": {
         "ports": [
           "device_wrapper/s_axis_cc_tkeep",
-          "pcie4_uscale_plus_0/s_axis_cc_tkeep",
-          "ila_pciecore_cc/probe10"
+          "pcie4_uscale_plus_0/s_axis_cc_tkeep"
         ]
       },
       "device_wrapper_s_axis_cc_tlast": {
         "ports": [
           "device_wrapper/s_axis_cc_tlast",
-          "pcie4_uscale_plus_0/s_axis_cc_tlast",
-          "ila_pciecore_cc/probe2"
+          "pcie4_uscale_plus_0/s_axis_cc_tlast"
         ]
       },
       "device_wrapper_s_axis_cc_tuser": {
         "ports": [
           "device_wrapper/s_axis_cc_tuser",
-          "pcie4_uscale_plus_0/s_axis_cc_tuser",
-          "ila_pciecore_cc/probe11"
+          "pcie4_uscale_plus_0/s_axis_cc_tuser"
         ]
       },
       "device_wrapper_s_axis_cc_tvalid": {
         "ports": [
           "device_wrapper/s_axis_cc_tvalid",
-          "pcie4_uscale_plus_0/s_axis_cc_tvalid",
-          "ila_pciecore_cc/probe0"
+          "pcie4_uscale_plus_0/s_axis_cc_tvalid"
         ]
       },
       "device_wrapper_s_axis_rq_tdata": {
         "ports": [
           "device_wrapper/s_axis_rq_tdata",
-          "pcie4_uscale_plus_0/s_axis_rq_tdata",
-          "ila_pciecore_rq/probe4"
+          "pcie4_uscale_plus_0/s_axis_rq_tdata"
         ]
       },
       "device_wrapper_s_axis_rq_tkeep": {
         "ports": [
           "device_wrapper/s_axis_rq_tkeep",
-          "pcie4_uscale_plus_0/s_axis_rq_tkeep",
-          "ila_pciecore_rq/probe3"
+          "pcie4_uscale_plus_0/s_axis_rq_tkeep"
         ]
       },
       "device_wrapper_s_axis_rq_tlast": {
         "ports": [
           "device_wrapper/s_axis_rq_tlast",
-          "pcie4_uscale_plus_0/s_axis_rq_tlast",
-          "ila_pciecore_rq/probe2"
+          "pcie4_uscale_plus_0/s_axis_rq_tlast"
         ]
       },
       "device_wrapper_s_axis_rq_tuser": {
         "ports": [
           "device_wrapper/s_axis_rq_tuser",
-          "pcie4_uscale_plus_0/s_axis_rq_tuser",
-          "ila_pciecore_rq/probe5"
+          "pcie4_uscale_plus_0/s_axis_rq_tuser"
         ]
       },
       "device_wrapper_s_axis_rq_tvalid": {
         "ports": [
           "device_wrapper/s_axis_rq_tvalid",
-          "pcie4_uscale_plus_0/s_axis_rq_tvalid",
-          "ila_pciecore_rq/probe0"
+          "pcie4_uscale_plus_0/s_axis_rq_tvalid"
         ]
       },
       "device_wrapper_wr_addr": {
         "ports": [
-          "device_wrapper/wr_addr",
-          "ila_devregs/probe2"
+          "device_wrapper/wr_addr"
         ]
       },
       "device_wrapper_wr_be": {
         "ports": [
-          "device_wrapper/wr_be",
-          "ila_devregs/probe1"
+          "device_wrapper/wr_be"
         ]
       },
       "device_wrapper_wr_data": {
         "ports": [
-          "device_wrapper/wr_data",
-          "ila_devregs/probe3"
+          "device_wrapper/wr_data"
         ]
       },
       "device_wrapper_wr_data_be": {
         "ports": [
-          "device_wrapper/wr_data_be",
-          "ila_devregs/probe6"
+          "device_wrapper/wr_data_be"
         ]
       },
       "device_wrapper_wr_en": {
         "ports": [
-          "device_wrapper/wr_en",
-          "ila_devregs/probe7"
+          "device_wrapper/wr_en"
         ]
       },
       "pci_exp_rxn_0_2": {
@@ -1836,71 +1545,43 @@
       "pcie4_uscale_plus_0_cfg_bus_number": {
         "ports": [
           "pcie4_uscale_plus_0/cfg_bus_number",
-          "ila_pciecore_cq/probe6"
+          "ila_pcie_ltssm/probe7"
         ]
       },
-      "pcie4_uscale_plus_0_cfg_err_cor_out": {
+      "pcie4_uscale_plus_0_cfg_current_speed": {
         "ports": [
-          "pcie4_uscale_plus_0/cfg_err_cor_out",
-          "ila_pciecore_cc/probe30"
-        ]
-      },
-      "pcie4_uscale_plus_0_cfg_err_fatal_out": {
-        "ports": [
-          "pcie4_uscale_plus_0/cfg_err_fatal_out",
-          "ila_pciecore_cc/probe32"
-        ]
-      },
-      "pcie4_uscale_plus_0_cfg_err_nonfatal_out": {
-        "ports": [
-          "pcie4_uscale_plus_0/cfg_err_nonfatal_out",
-          "ila_pciecore_cc/probe31"
+          "pcie4_uscale_plus_0/cfg_current_speed",
+          "ila_pcie_ltssm/probe5"
         ]
       },
       "pcie4_uscale_plus_0_cfg_interrupt_msi_enable": {
         "ports": [
           "pcie4_uscale_plus_0/cfg_interrupt_msi_enable",
-          "ila_msi/probe0",
           "device_wrapper/cfg_interrupt_msi_enable"
         ]
       },
       "pcie4_uscale_plus_0_cfg_interrupt_msi_fail": {
         "ports": [
           "pcie4_uscale_plus_0/cfg_interrupt_msi_fail",
-          "ila_msi/probe5",
           "device_wrapper/cfg_interrupt_msi_fail"
         ]
       },
       "pcie4_uscale_plus_0_cfg_interrupt_msi_mmenable": {
         "ports": [
           "pcie4_uscale_plus_0/cfg_interrupt_msi_mmenable",
-          "ila_msi/probe1",
           "device_wrapper/cfg_interrupt_msi_mmenable"
         ]
       },
       "pcie4_uscale_plus_0_cfg_interrupt_msi_sent": {
         "ports": [
           "pcie4_uscale_plus_0/cfg_interrupt_msi_sent",
-          "ila_msi/probe4",
           "device_wrapper/cfg_interrupt_msi_sent"
-        ]
-      },
-      "pcie4_uscale_plus_0_cfg_local_error_out": {
-        "ports": [
-          "pcie4_uscale_plus_0/cfg_local_error_out",
-          "ila_pciecore_cc/probe29"
-        ]
-      },
-      "pcie4_uscale_plus_0_cfg_local_error_valid": {
-        "ports": [
-          "pcie4_uscale_plus_0/cfg_local_error_valid",
-          "ila_pciecore_cc/probe28"
         ]
       },
       "pcie4_uscale_plus_0_cfg_ltssm_state": {
         "ports": [
           "pcie4_uscale_plus_0/cfg_ltssm_state",
-          "ila_pciecore_cc/probe34"
+          "ila_pcie_ltssm/probe0"
         ]
       },
       "pcie4_uscale_plus_0_cfg_msg_received": {
@@ -1921,45 +1602,39 @@
           "device_wrapper/cfg_msg_received_type"
         ]
       },
-      "pcie4_uscale_plus_0_cfg_phy_link_down": {
+      "pcie4_uscale_plus_0_cfg_negotiated_width": {
         "ports": [
-          "pcie4_uscale_plus_0/cfg_phy_link_down",
-          "ila_pciecore_cc/probe33"
+          "pcie4_uscale_plus_0/cfg_negotiated_width",
+          "ila_pcie_ltssm/probe6"
         ]
       },
       "pcie4_uscale_plus_0_m_axis_cq_tdata": {
         "ports": [
           "pcie4_uscale_plus_0/m_axis_cq_tdata",
-          "ila_pciecore_cq/probe3",
           "device_wrapper/m_axis_cq_tdata"
         ]
       },
       "pcie4_uscale_plus_0_m_axis_cq_tkeep": {
         "ports": [
           "pcie4_uscale_plus_0/m_axis_cq_tkeep",
-          "ila_pciecore_cq/probe0",
           "device_wrapper/m_axis_cq_tkeep"
         ]
       },
       "pcie4_uscale_plus_0_m_axis_cq_tlast": {
         "ports": [
           "pcie4_uscale_plus_0/m_axis_cq_tlast",
-          "ila_pciecore_cq/probe5",
           "device_wrapper/m_axis_cq_tlast"
         ]
       },
       "pcie4_uscale_plus_0_m_axis_cq_tuser": {
         "ports": [
           "pcie4_uscale_plus_0/m_axis_cq_tuser",
-          "ila_pciecore_cq/probe4",
           "device_wrapper/m_axis_cq_tuser"
         ]
       },
       "pcie4_uscale_plus_0_m_axis_cq_tvalid": {
         "ports": [
           "pcie4_uscale_plus_0/m_axis_cq_tvalid",
-          "ila_pciecore_cq/probe1",
-          "ila_devregs/probe0",
           "device_wrapper/m_axis_cq_tvalid"
         ]
       },
@@ -2008,67 +1683,65 @@
       "pcie4_uscale_plus_0_pcie_cq_np_req_count": {
         "ports": [
           "pcie4_uscale_plus_0/pcie_cq_np_req_count",
-          "ila_pciecore_cq/probe8",
           "device_wrapper/pcie_cq_np_req_count"
+        ]
+      },
+      "pcie4_uscale_plus_0_phy_rdy_out": {
+        "ports": [
+          "pcie4_uscale_plus_0/phy_rdy_out",
+          "ila_pcie_ltssm/probe2"
         ]
       },
       "pcie4_uscale_plus_0_s_axis_cc_tready": {
         "ports": [
           "pcie4_uscale_plus_0/s_axis_cc_tready",
-          "ila_pciecore_cc/probe1",
           "device_wrapper/s_axis_cc_tready"
         ]
       },
       "pcie4_uscale_plus_0_s_axis_rq_tready": {
         "ports": [
           "pcie4_uscale_plus_0/s_axis_rq_tready",
-          "ila_pciecore_rq/probe1",
           "device_wrapper/s_axis_rq_tready"
         ]
       },
       "pcie4_uscale_plus_0_user_clk": {
         "ports": [
           "pcie4_uscale_plus_0/user_clk",
-          "ila_pciecore_cq/clk",
-          "ila_devregs/clk",
-          "ila_pciecore_cc/clk",
-          "ila_pciecore_rq/clk",
-          "ila_msi/clk",
           "device_wrapper/user_clk"
         ]
       },
       "pcie4_uscale_plus_0_user_lnk_up": {
         "ports": [
           "pcie4_uscale_plus_0/user_lnk_up",
-          "device_wrapper/user_lnk_up"
+          "device_wrapper/user_lnk_up",
+          "ila_pcie_ltssm/probe1"
         ]
       },
       "pcie4_uscale_plus_0_user_reset": {
         "ports": [
           "pcie4_uscale_plus_0/user_reset",
           "util_vector_logic_0/Op1",
-          "device_wrapper/user_reset"
+          "device_wrapper/user_reset",
+          "ila_pcie_ltssm/probe3"
         ]
       },
       "pcie_device_wrapper_0_m_axis_cq_tready": {
         "ports": [
           "device_wrapper/m_axis_cq_tready",
-          "pcie4_uscale_plus_0/m_axis_cq_tready",
-          "ila_pciecore_cq/probe2",
-          "ila_devregs/probe31"
+          "pcie4_uscale_plus_0/m_axis_cq_tready"
         ]
       },
       "pcie_device_wrapper_0_pcie_cq_np_req1": {
         "ports": [
           "device_wrapper/pcie_cq_np_req",
-          "pcie4_uscale_plus_0/pcie_cq_np_req",
-          "ila_pciecore_cq/probe7"
+          "pcie4_uscale_plus_0/pcie_cq_np_req"
         ]
       },
       "pcie_perstn_1": {
         "ports": [
           "pcie_perstn",
-          "pcie4_uscale_plus_0/sys_reset"
+          "pcie4_uscale_plus_0/sys_reset",
+          "ila_pcie_ltssm/probe4"
         ]
       },
       "pcie_refclk_buf_0_sys_clk": {

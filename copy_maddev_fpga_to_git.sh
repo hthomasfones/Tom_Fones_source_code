@@ -96,6 +96,8 @@ echo "Destination: $DST"
 echo
 
 rsync "${OPTIONS[@]}" "${DRYRUN[@]}" \
+      --exclude='*.orig' \
+      --exclude='*.b4_ila_removal' \
     "$SRC/" \
     "$DST/"
 
