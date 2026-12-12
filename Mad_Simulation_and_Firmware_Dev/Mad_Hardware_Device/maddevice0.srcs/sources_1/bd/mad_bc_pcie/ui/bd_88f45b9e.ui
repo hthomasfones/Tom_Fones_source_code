@@ -12,26 +12,27 @@ preplace port port-id_dbg_clk_p -pg 1 -lvl 0 -x -560 -y 1630 -defaultsOSRD
 preplace port port-id_dbg_clk_n -pg 1 -lvl 0 -x -560 -y 1680 -defaultsOSRD
 preplace portBus pci_exp_rxp -pg 1 -lvl 0 -x -560 -y 1270 -defaultsOSRD
 preplace portBus pci_exp_rxn -pg 1 -lvl 0 -x -560 -y 1250 -defaultsOSRD
-preplace portBus pci_exp_txp -pg 1 -lvl 8 -x 2680 -y 170 -defaultsOSRD
-preplace portBus pci_exp_txn -pg 1 -lvl 8 -x 2680 -y 150 -defaultsOSRD
+preplace portBus pci_exp_txp -pg 1 -lvl 8 -x 2770 -y 170 -defaultsOSRD
+preplace portBus pci_exp_txn -pg 1 -lvl 8 -x 2770 -y 150 -defaultsOSRD
 preplace inst pcie_refclk_buf_0 -pg 1 -lvl 1 -x -400 -y 1030 -defaultsOSRD
-preplace inst util_vector_logic_0 -pg 1 -lvl 6 -x 1970 -y 1920 -defaultsOSRD
-preplace inst pcie4_uscale_plus_0 -pg 1 -lvl 4 -x 850 -y 820 -defaultsOSRD
+preplace inst util_vector_logic_0 -pg 1 -lvl 6 -x 2060 -y 1920 -defaultsOSRD
+preplace inst pcie4_uscale_plus_0 -pg 1 -lvl 4 -x 790 -y 820 -defaultsOSRD
 preplace inst dbg_clk_buf -pg 1 -lvl 2 -x -110 -y 1660 -defaultsOSRD
-preplace inst dbg_clk_wiz -pg 1 -lvl 3 -x 250 -y 1650 -defaultsOSRD
-preplace inst xlconstant_0 -pg 1 -lvl 6 -x 1970 -y 2030 -defaultsOSRD
-preplace inst const_zero_wr_busy -pg 1 -lvl 5 -x 1370 -y 990 -defaultsOSRD
-preplace inst device_wrapper -pg 1 -lvl 6 -x 1970 -y 1030 -defaultsOSRD
-preplace inst dbg_tx_rd_data_slice -pg 1 -lvl 7 -x 2540 -y 1400 -defaultsOSRD
-preplace inst ila_pcie_ltssm -pg 1 -lvl 4 -x 850 -y 1440 -defaultsOSRD
-preplace netloc const_zero_wr_busy_dout 1 5 1 1480J 990n
+preplace inst dbg_clk_wiz -pg 1 -lvl 3 -x 160 -y 1650 -defaultsOSRD
+preplace inst xlconstant_0 -pg 1 -lvl 6 -x 2060 -y 2030 -defaultsOSRD
+preplace inst const_zero_wr_busy -pg 1 -lvl 5 -x 1510 -y 990 -defaultsOSRD
+preplace inst device_wrapper -pg 1 -lvl 6 -x 2060 -y 1030 -defaultsOSRD
+preplace inst dbg_tx_rd_data_slice -pg 1 -lvl 7 -x 2630 -y 1400 -defaultsOSRD
+preplace inst ila_pcie_ltssm -pg 1 -lvl 4 -x 790 -y 1440 -defaultsOSRD
+preplace inst ila_pcie_tlp_layer -pg 1 -lvl 5 -x 1510 -y 1460 -defaultsOSRD
+preplace netloc const_zero_wr_busy_dout 1 5 1 1610J 990n
 preplace netloc dbg_clk_buf_IBUF_OUT 1 2 1 40 1650n
 preplace netloc dbg_clk_n_2 1 0 2 NJ 1680 N
 preplace netloc dbg_clk_p_2 1 0 2 NJ 1630 -260
-preplace netloc dbg_clk_wiz_clk_out1 1 3 1 360 1360n
+preplace netloc dbg_clk_wiz_clk_out1 1 3 1 280 1360n
 preplace netloc dbg_tx_rd_data_slice_Dout 1 7 1 N 1400
-preplace netloc device_wrapper_cfg_interrupt_msi_function_number 1 3 4 350 10 N 10 N 10 2410
-preplace netloc device_wrapper_cfg_interrupt_msi_int 1 3 4 360 20 N 20 N 20 2400
+preplace netloc device_wrapper_cfg_interrupt_msi_function_number 1 3 4 330 140 N 140 N 140 2430
+preplace netloc device_wrapper_cfg_interrupt_msi_int 1 3 4 510 150 N 150 N 150 2400
 preplace netloc device_wrapper_compl_done 1 6 1 N 640
 preplace netloc device_wrapper_dbg_axiw_pending 1 6 1 N 1660
 preplace netloc device_wrapper_dbg_bufrd_go_pulse 1 6 1 N 1220
@@ -65,72 +66,81 @@ preplace netloc device_wrapper_dbg_rx_state 1 6 1 N 1760
 preplace netloc device_wrapper_dbg_tx_rd_addr 1 6 1 N 1380
 preplace netloc device_wrapper_dbg_tx_rd_data 1 6 1 NJ 1400
 preplace netloc device_wrapper_dbg_tx_rd_en 1 6 1 N 1360
-preplace netloc device_wrapper_m_axis_rc_tready 1 4 2 N 690 1540
+preplace netloc device_wrapper_m_axis_rc_tready 1 4 2 1230 890 1670
 preplace netloc device_wrapper_req_addr 1 6 1 N 780
 preplace netloc device_wrapper_req_be 1 6 1 N 760
 preplace netloc device_wrapper_req_compl 1 6 1 N 580
 preplace netloc device_wrapper_req_compl_wd 1 6 1 N 600
 preplace netloc device_wrapper_req_rid 1 6 1 N 720
 preplace netloc device_wrapper_req_tag 1 6 1 N 740
-preplace netloc device_wrapper_s_axis_cc_tdata 1 3 4 430 30 N 30 N 30 2280
-preplace netloc device_wrapper_s_axis_cc_tkeep 1 3 4 460 40 N 40 N 40 2330
-preplace netloc device_wrapper_s_axis_cc_tlast 1 3 4 480 50 N 50 N 50 2350
-preplace netloc device_wrapper_s_axis_cc_tuser 1 3 4 410 60 N 60 N 60 2370
-preplace netloc device_wrapper_s_axis_cc_tvalid 1 3 4 440 70 N 70 N 70 2390
-preplace netloc device_wrapper_s_axis_rq_tdata 1 3 4 520 90 N 90 N 90 2270
-preplace netloc device_wrapper_s_axis_rq_tkeep 1 3 4 540 100 N 100 N 100 2310
-preplace netloc device_wrapper_s_axis_rq_tlast 1 3 4 550 110 N 110 N 110 2340
-preplace netloc device_wrapper_s_axis_rq_tuser 1 3 4 380 120 N 120 N 120 2360
-preplace netloc device_wrapper_s_axis_rq_tvalid 1 3 4 400 130 N 130 N 130 2380
+preplace netloc device_wrapper_s_axis_cc_tdata 1 3 4 480 1620 1360 2110 N 2110 2420
+preplace netloc device_wrapper_s_axis_cc_tkeep 1 3 4 470 1630 1130 2130 N 2130 2490
+preplace netloc device_wrapper_s_axis_cc_tlast 1 3 4 460 1640 1370 2140 N 2140 2470
+preplace netloc device_wrapper_s_axis_cc_tuser 1 3 4 490 1610 1100 2150 N 2150 2460
+preplace netloc device_wrapper_s_axis_cc_tvalid 1 3 4 450 1650 1140 2080 1770 2090 2390
+preplace netloc device_wrapper_s_axis_rq_tdata 1 3 4 440 1660 1400 2090 1610 2120 2380
+preplace netloc device_wrapper_s_axis_rq_tkeep 1 3 4 430 1670 1110 2160 N 2160 2450
+preplace netloc device_wrapper_s_axis_rq_tlast 1 3 4 420 1680 1390 2170 N 2170 2440
+preplace netloc device_wrapper_s_axis_rq_tuser 1 3 4 410 1690 1260 2180 N 2180 2410
+preplace netloc device_wrapper_s_axis_rq_tvalid 1 3 4 400 1700 1380 2190 N 2190 2370
 preplace netloc device_wrapper_wr_addr 1 6 1 N 1060
 preplace netloc device_wrapper_wr_be 1 6 1 N 1080
 preplace netloc device_wrapper_wr_data 1 6 1 N 960
 preplace netloc device_wrapper_wr_data_be 1 6 1 N 1040
 preplace netloc device_wrapper_wr_en 1 6 1 N 1100
-preplace netloc pci_exp_rxn_0_2 1 0 5 NJ 1250 N 1250 N 1250 N 1250 1140
-preplace netloc pci_exp_rxp_0_2 1 0 5 NJ 1270 N 1270 N 1270 N 1270 1130
-preplace netloc pcie4_uscale_plus_0_cfg_interrupt_msi_enable 1 3 3 570 1230 1230 1200 N
-preplace netloc pcie4_uscale_plus_0_cfg_interrupt_msi_fail 1 3 3 550 1260 N 1260 N
-preplace netloc pcie4_uscale_plus_0_cfg_interrupt_msi_mmenable 1 3 3 560 1240 1270 1220 N
-preplace netloc pcie4_uscale_plus_0_cfg_interrupt_msi_sent 1 3 3 530 1280 N 1280 1470
-preplace netloc pcie4_uscale_plus_0_cfg_msg_received 1 4 2 1220 900 1520
-preplace netloc pcie4_uscale_plus_0_cfg_msg_received_data 1 4 2 1250 910 1500
-preplace netloc pcie4_uscale_plus_0_cfg_msg_received_type 1 4 2 1260 920 1490
-preplace netloc pcie4_uscale_plus_0_m_axis_cq_tdata 1 4 2 N 490 1640
-preplace netloc pcie4_uscale_plus_0_m_axis_cq_tkeep 1 4 2 N 510 1630
-preplace netloc pcie4_uscale_plus_0_m_axis_cq_tlast 1 4 2 N 530 1620
-preplace netloc pcie4_uscale_plus_0_m_axis_cq_tuser 1 4 2 N 570 1610
-preplace netloc pcie4_uscale_plus_0_m_axis_cq_tvalid 1 4 2 N 590 1590
-preplace netloc pcie4_uscale_plus_0_m_axis_rc_tdata 1 4 2 N 630 1580
-preplace netloc pcie4_uscale_plus_0_m_axis_rc_tkeep 1 4 2 N 650 1570
-preplace netloc pcie4_uscale_plus_0_m_axis_rc_tlast 1 4 2 N 670 1560
-preplace netloc pcie4_uscale_plus_0_m_axis_rc_tuser 1 4 2 N 710 1550
-preplace netloc pcie4_uscale_plus_0_m_axis_rc_tvalid 1 4 2 N 730 1530
-preplace netloc pcie4_uscale_plus_0_pci_exp_txn1 1 4 4 1190 150 N 150 N 150 NJ
-preplace netloc pcie4_uscale_plus_0_pci_exp_txp1 1 4 4 1200 160 N 160 2420 170 NJ
-preplace netloc pcie4_uscale_plus_0_pcie_cq_np_req_count 1 4 2 1270 930 1510
-preplace netloc pcie4_uscale_plus_0_s_axis_cc_tready 1 3 4 560 170 N 170 N 170 2300
-preplace netloc pcie4_uscale_plus_0_s_axis_rq_tready 1 3 4 570 180 N 180 N 180 2260
-preplace netloc pcie4_uscale_plus_0_user_clk 1 4 2 1270 1060 N
-preplace netloc pcie4_uscale_plus_0_user_lnk_up 1 3 3 510 410 1230 1100 N
-preplace netloc pcie4_uscale_plus_0_user_reset 1 3 3 390 360 1240 1080 1680
-preplace netloc pcie_device_wrapper_0_m_axis_cq_tready 1 4 2 N 550 1600
-preplace netloc pcie_device_wrapper_0_pcie_cq_np_req1 1 4 3 1210 140 N 140 2290J
-preplace netloc pcie_perstn_1 1 0 4 -540J 1100 N 1100 N 1100 350
-preplace netloc pcie_refclk_buf_0_sys_clk 1 1 3 N 1040 N 1040 350
-preplace netloc pcie_refclk_buf_0_sys_clk_gt 1 1 3 N 1020 N 1020 360
+preplace netloc pci_exp_rxn_0_2 1 0 5 NJ 1250 N 1250 N 1250 270 1580 1090
+preplace netloc pci_exp_rxp_0_2 1 0 5 NJ 1270 N 1270 N 1270 260 1600 1080
+preplace netloc pcie4_uscale_plus_0_cfg_bus_number 1 3 1 510 1040n
+preplace netloc pcie4_uscale_plus_0_cfg_current_speed 1 3 2 320 300 1070
+preplace netloc pcie4_uscale_plus_0_cfg_interrupt_msi_enable 1 3 3 300 1910 N 1910 1680
+preplace netloc pcie4_uscale_plus_0_cfg_interrupt_msi_fail 1 3 3 310 1930 N 1930 1770
+preplace netloc pcie4_uscale_plus_0_cfg_interrupt_msi_mmenable 1 3 3 340 1890 N 1890 1640
+preplace netloc pcie4_uscale_plus_0_cfg_interrupt_msi_sent 1 3 3 330 1900 N 1900 1760
+preplace netloc pcie4_uscale_plus_0_cfg_ltssm_state 1 3 2 350 310 1160
+preplace netloc pcie4_uscale_plus_0_cfg_msg_received 1 4 2 1180 830 1680
+preplace netloc pcie4_uscale_plus_0_cfg_msg_received_data 1 4 2 1190 850 1660
+preplace netloc pcie4_uscale_plus_0_cfg_msg_received_type 1 4 2 1190 870 1640
+preplace netloc pcie4_uscale_plus_0_cfg_negotiated_width 1 3 2 360 320 1170
+preplace netloc pcie4_uscale_plus_0_m_axis_cq_tdata 1 4 2 1410 780 1760
+preplace netloc pcie4_uscale_plus_0_m_axis_cq_tkeep 1 4 2 1400 760 1770
+preplace netloc pcie4_uscale_plus_0_m_axis_cq_tlast 1 4 2 1390 770 1750
+preplace netloc pcie4_uscale_plus_0_m_axis_cq_tuser 1 4 2 1380 790 1740
+preplace netloc pcie4_uscale_plus_0_m_axis_cq_tvalid 1 4 2 1360 880 N
+preplace netloc pcie4_uscale_plus_0_m_axis_rc_tdata 1 4 2 1340 810 1720
+preplace netloc pcie4_uscale_plus_0_m_axis_rc_tkeep 1 4 2 1310 800 1730
+preplace netloc pcie4_uscale_plus_0_m_axis_rc_tlast 1 4 2 1290 860 1690
+preplace netloc pcie4_uscale_plus_0_m_axis_rc_tuser 1 4 2 1270 840 1700
+preplace netloc pcie4_uscale_plus_0_m_axis_rc_tvalid 1 4 2 1200 820 1710
+preplace netloc pcie4_uscale_plus_0_pci_exp_txn1 1 4 4 1180 160 N 160 2490 150 NJ
+preplace netloc pcie4_uscale_plus_0_pci_exp_txp1 1 4 4 1190 180 N 180 2490 170 NJ
+preplace netloc pcie4_uscale_plus_0_pcie_cq_np_req_count 1 4 2 1180 910 1630
+preplace netloc pcie4_uscale_plus_0_phy_rdy_out 1 3 2 500 1590 1070
+preplace netloc pcie4_uscale_plus_0_s_axis_cc_tready 1 3 4 390 1710 1240 2200 N 2200 2480
+preplace netloc pcie4_uscale_plus_0_s_axis_rq_tready 1 3 4 380 1720 1410 2100 N 2100 2350
+preplace netloc pcie4_uscale_plus_0_user_clk 1 4 2 1210 920 1650
+preplace netloc pcie4_uscale_plus_0_user_lnk_up 1 3 3 370 1730 1280 930 1620
+preplace netloc pcie4_uscale_plus_0_user_reset 1 3 3 350 1740 1120 1920 1730
+preplace netloc pcie_device_wrapper_0_m_axis_cq_tready 1 4 2 1370 900 N
+preplace netloc pcie_device_wrapper_0_pcie_cq_np_req1 1 4 3 1350 170 N 170 2360J
+preplace netloc pcie_perstn_1 1 0 4 -540J 1100 N 1100 N 1100 290
+preplace netloc pcie_refclk_buf_0_sys_clk 1 1 3 N 1040 N 1040 260
+preplace netloc pcie_refclk_buf_0_sys_clk_gt 1 1 3 N 1020 N 1020 290
 preplace netloc xlconstant_0_dout 1 6 1 N 2030
-preplace netloc pcie4_uscale_plus_0_cfg_ltssm_state 1 3 2 450 380 1160
-preplace netloc pcie4_uscale_plus_0_phy_rdy_out 1 3 2 490 400 1180
-preplace netloc pcie4_uscale_plus_0_cfg_current_speed 1 3 2 420 370 1150
-preplace netloc pcie4_uscale_plus_0_cfg_negotiated_width 1 3 2 470 390 1170
-preplace netloc pcie4_uscale_plus_0_cfg_bus_number 1 3 1 370 1040n
-preplace netloc device_wrapper_s_axis_cc 1 3 4 500 80 N 80 N 80 2320
-levelinfo -pg 1 -560 -400 -110 250 850 1370 1970 2540 2680
-pagesize -pg 1 -db -bbox -sgen -730 0 2850 2360
+preplace netloc pcie4_uscale_plus_0_pcie_rq_seq_num0 1 4 1 1330 1000n
+preplace netloc pcie4_uscale_plus_0_pcie_rq_seq_num1 1 4 1 1320 1020n
+preplace netloc pcie4_uscale_plus_0_pcie_rq_seq_num_vld0 1 4 1 1300 1040n
+preplace netloc pcie4_uscale_plus_0_pcie_rq_seq_num_vld1 1 4 1 1250 1060n
+preplace netloc pcie4_uscale_plus_0_pcie_rq_tag0 1 4 1 1220 1080n
+preplace netloc pcie4_uscale_plus_0_pcie_rq_tag1 1 4 1 1190 1100n
+preplace netloc pcie4_uscale_plus_0_pcie_rq_tag_av 1 4 1 1170 1120n
+preplace netloc pcie4_uscale_plus_0_pcie_rq_tag_vld0 1 4 1 1160 1140n
+preplace netloc pcie4_uscale_plus_0_pcie_rq_tag_vld1 1 4 1 1150 1160n
+preplace netloc device_wrapper_s_axis_cc 1 3 4 300 130 N 130 N 130 2480
+levelinfo -pg 1 -560 -400 -110 160 790 1510 2060 2630 2770
+pagesize -pg 1 -db -bbox -sgen -730 0 2940 2360
 ",
    "Color Coded_ScaleFactor":"1.11667",
-   "Color Coded_TopLeft":"1539,1410",
+   "Color Coded_TopLeft":"1384,1536",
    "Default View_Layers":"/pcie_refclk_buf_0_sys_clk:true|/pcie_refclk_clk_n_1:true|/pcie_refclk_clk_p_1:true|/pcie_perstn_1:true|",
    "Default View_ScaleFactor":"0.396918",
    "Default View_TopLeft":"-1129,3",
