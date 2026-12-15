@@ -163,6 +163,8 @@ module pcie_device_wrapper_V2 #(
   output wire        dbg_req_compl_wd_qqqq,
   output wire [15:0] dbg_regs_awaddr,
   output wire [1:0] dbg_rd_bar_region,
+  output wire [1:0]  dbg_wr_bar_region,
+  output wire [20:0] dbg_wr_addr_full,
   output wire [15:0] dbg_regs_araddr,
   output wire [31:0] dbg_regs_wdata,
   //
@@ -410,7 +412,8 @@ end
     .dbg_req_compl_wd_qqq(dbg_req_compl_wd_qqq),
     .dbg_req_compl_wd_qqqq(dbg_req_compl_wd_qqqq),
     .dbg_rd_bar_region (dbg_rd_bar_region),
-    
+    .dbg_wr_bar_region (dbg_wr_bar_region),
+    .dbg_wr_addr_full  (dbg_wr_addr_full),
     .dbg_regs_awaddr(dbg_regs_awaddr),
     .dbg_regs_araddr(dbg_regs_araddr),
     .dbg_regs_wdata (dbg_regs_wdata),

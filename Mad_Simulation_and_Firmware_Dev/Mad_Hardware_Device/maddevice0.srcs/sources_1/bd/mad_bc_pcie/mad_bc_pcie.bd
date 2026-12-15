@@ -24,7 +24,11 @@
       "ila_pcie_tlp_layer": "",
       "dbg_wr_data_slice": "",
       "dbg_wr_data_be_slice": "",
-      "ila_bar0_devregs": ""
+      "ila_bar0_devregs": "",
+      "dbg_bulk_wr_data_slice": "",
+      "dbg_bulk_wr_data_be_slice": "",
+      "dbg_bulk_tx_rd_data_slice": "",
+      "ila_bar2_cache": ""
     },
     "interface_ports": {
       "pcie_refclk": {
@@ -269,7 +273,7 @@
             "value": "Custom"
           },
           "PF0_DEVICE_ID": {
-            "value": "1002"
+            "value": "2002"
           },
           "PF0_MSI_CAP_MULTIMSGCAP": {
             "value": "8_vectors"
@@ -1073,6 +1077,16 @@
             "left": "1",
             "right": "0"
           },
+          "dbg_wr_bar_region": {
+            "direction": "O",
+            "left": "1",
+            "right": "0"
+          },
+          "dbg_wr_addr_full": {
+            "direction": "O",
+            "left": "20",
+            "right": "0"
+          },
           "dbg_regs_araddr": {
             "direction": "O",
             "left": "15",
@@ -1534,6 +1548,150 @@
             "value": "1"
           }
         }
+      },
+      "dbg_bulk_wr_data_slice": {
+        "vlnv": "xilinx.com:ip:xlslice:1.0",
+        "ip_revision": "3",
+        "xci_name": "mad_bc_pcie_dbg_bulk_wr_data_slice_0",
+        "xci_path": "ip/mad_bc_pcie_dbg_bulk_wr_data_slice_0/mad_bc_pcie_dbg_bulk_wr_data_slice_0.xci",
+        "inst_hier_path": "dbg_bulk_wr_data_slice",
+        "parameters": {
+          "DIN_FROM": {
+            "value": "127"
+          },
+          "DIN_TO": {
+            "value": "0"
+          },
+          "DIN_WIDTH": {
+            "value": "512"
+          },
+          "DOUT_WIDTH": {
+            "value": "128"
+          }
+        }
+      },
+      "dbg_bulk_wr_data_be_slice": {
+        "vlnv": "xilinx.com:ip:xlslice:1.0",
+        "ip_revision": "3",
+        "xci_name": "mad_bc_pcie_dbg_bulk_wr_data_be_slice_0",
+        "xci_path": "ip/mad_bc_pcie_dbg_bulk_wr_data_be_slice_0/mad_bc_pcie_dbg_bulk_wr_data_be_slice_0.xci",
+        "inst_hier_path": "dbg_bulk_wr_data_be_slice",
+        "parameters": {
+          "DIN_FROM": {
+            "value": "15"
+          },
+          "DIN_TO": {
+            "value": "0"
+          },
+          "DIN_WIDTH": {
+            "value": "64"
+          },
+          "DOUT_WIDTH": {
+            "value": "16"
+          }
+        }
+      },
+      "dbg_bulk_tx_rd_data_slice": {
+        "vlnv": "xilinx.com:ip:xlslice:1.0",
+        "ip_revision": "3",
+        "xci_name": "mad_bc_pcie_dbg_bulk_tx_rd_data_slice_0",
+        "xci_path": "ip/mad_bc_pcie_dbg_bulk_tx_rd_data_slice_0/mad_bc_pcie_dbg_bulk_tx_rd_data_slice_0.xci",
+        "inst_hier_path": "dbg_bulk_tx_rd_data_slice",
+        "parameters": {
+          "DIN_FROM": {
+            "value": "127"
+          },
+          "DIN_TO": {
+            "value": "0"
+          },
+          "DIN_WIDTH": {
+            "value": "512"
+          },
+          "DOUT_WIDTH": {
+            "value": "128"
+          }
+        }
+      },
+      "ila_bar2_cache": {
+        "vlnv": "xilinx.com:ip:ila:6.2",
+        "ip_revision": "14",
+        "xci_name": "mad_bc_pcie_ila_bar2_cache_0",
+        "xci_path": "ip/mad_bc_pcie_ila_bar2_cache_0/mad_bc_pcie_ila_bar2_cache_0.xci",
+        "inst_hier_path": "ila_bar2_cache",
+        "parameters": {
+          "C_ADV_TRIGGER": {
+            "value": "true"
+          },
+          "C_DATA_DEPTH": {
+            "value": "4096"
+          },
+          "C_EN_STRG_QUAL": {
+            "value": "1"
+          },
+          "C_MONITOR_TYPE": {
+            "value": "Native"
+          },
+          "C_NUM_OF_PROBES": {
+            "value": "19"
+          },
+          "C_PROBE0_WIDTH": {
+            "value": "23"
+          },
+          "C_PROBE10_WIDTH": {
+            "value": "16"
+          },
+          "C_PROBE11_WIDTH": {
+            "value": "1"
+          },
+          "C_PROBE12_WIDTH": {
+            "value": "1"
+          },
+          "C_PROBE13_WIDTH": {
+            "value": "1"
+          },
+          "C_PROBE14_WIDTH": {
+            "value": "5"
+          },
+          "C_PROBE15_WIDTH": {
+            "value": "128"
+          },
+          "C_PROBE16_WIDTH": {
+            "value": "1"
+          },
+          "C_PROBE17_WIDTH": {
+            "value": "1"
+          },
+          "C_PROBE18_WIDTH": {
+            "value": "1"
+          },
+          "C_PROBE1_WIDTH": {
+            "value": "11"
+          },
+          "C_PROBE2_WIDTH": {
+            "value": "1"
+          },
+          "C_PROBE3_WIDTH": {
+            "value": "8"
+          },
+          "C_PROBE4_WIDTH": {
+            "value": "11"
+          },
+          "C_PROBE5_WIDTH": {
+            "value": "2"
+          },
+          "C_PROBE6_WIDTH": {
+            "value": "2"
+          },
+          "C_PROBE7_WIDTH": {
+            "value": "21"
+          },
+          "C_PROBE8_WIDTH": {
+            "value": "1"
+          },
+          "C_PROBE9_WIDTH": {
+            "value": "128"
+          }
+        }
       }
     },
     "interface_nets": {
@@ -1549,6 +1707,24 @@
         "ports": [
           "const_zero_wr_busy/dout",
           "device_wrapper/wr_busy"
+        ]
+      },
+      "dbg_bulk_tx_rd_data_slice_Dout": {
+        "ports": [
+          "dbg_bulk_tx_rd_data_slice/Dout",
+          "ila_bar2_cache/probe15"
+        ]
+      },
+      "dbg_bulk_wr_data_be_slice_Dout": {
+        "ports": [
+          "dbg_bulk_wr_data_be_slice/Dout",
+          "ila_bar2_cache/probe10"
+        ]
+      },
+      "dbg_bulk_wr_data_slice_Dout": {
+        "ports": [
+          "dbg_bulk_wr_data_slice/Dout",
+          "ila_bar2_cache/probe9"
         ]
       },
       "dbg_clk_buf_IBUF_OUT": {
@@ -1608,7 +1784,8 @@
       "device_wrapper_compl_done": {
         "ports": [
           "device_wrapper/compl_done",
-          "ila_bar0_devregs/probe43"
+          "ila_bar0_devregs/probe43",
+          "ila_bar2_cache/probe17"
         ]
       },
       "device_wrapper_dbg_axiw_pending": {
@@ -1648,7 +1825,8 @@
       "device_wrapper_dbg_rd_bar_region": {
         "ports": [
           "device_wrapper/dbg_rd_bar_region",
-          "ila_bar0_devregs/probe7"
+          "ila_bar0_devregs/probe7",
+          "ila_bar2_cache/probe5"
         ]
       },
       "device_wrapper_dbg_rd_data_in": {
@@ -1672,7 +1850,8 @@
       "device_wrapper_dbg_rd_data_state": {
         "ports": [
           "device_wrapper/dbg_rd_data_state",
-          "ila_bar0_devregs/probe38"
+          "ila_bar0_devregs/probe38",
+          "ila_bar2_cache/probe16"
         ]
       },
       "device_wrapper_dbg_regs_araddr": {
@@ -1791,19 +1970,34 @@
       "device_wrapper_dbg_tx_rd_addr": {
         "ports": [
           "device_wrapper/dbg_tx_rd_addr",
-          "ila_bar0_devregs/probe33"
+          "ila_bar0_devregs/probe33",
+          "ila_bar2_cache/probe14"
         ]
       },
       "device_wrapper_dbg_tx_rd_data": {
         "ports": [
           "device_wrapper/dbg_tx_rd_data",
-          "dbg_tx_rd_data_slice/Din"
+          "dbg_tx_rd_data_slice/Din",
+          "dbg_bulk_tx_rd_data_slice/Din"
         ]
       },
       "device_wrapper_dbg_tx_rd_en": {
         "ports": [
           "device_wrapper/dbg_tx_rd_en",
-          "ila_bar0_devregs/probe32"
+          "ila_bar0_devregs/probe32",
+          "ila_bar2_cache/probe13"
+        ]
+      },
+      "device_wrapper_dbg_wr_addr_full": {
+        "ports": [
+          "device_wrapper/dbg_wr_addr_full",
+          "ila_bar2_cache/probe7"
+        ]
+      },
+      "device_wrapper_dbg_wr_bar_region": {
+        "ports": [
+          "device_wrapper/dbg_wr_bar_region",
+          "ila_bar2_cache/probe6"
         ]
       },
       "device_wrapper_m_axis_rc_tready": {
@@ -1816,13 +2010,15 @@
       "device_wrapper_payload_len": {
         "ports": [
           "device_wrapper/payload_len",
-          "ila_bar0_devregs/probe8"
+          "ila_bar0_devregs/probe8",
+          "ila_bar2_cache/probe4"
         ]
       },
       "device_wrapper_req_addr": {
         "ports": [
           "device_wrapper/req_addr",
-          "ila_bar0_devregs/probe0"
+          "ila_bar0_devregs/probe0",
+          "ila_bar2_cache/probe0"
         ]
       },
       "device_wrapper_req_be": {
@@ -1840,13 +2036,15 @@
       "device_wrapper_req_compl_wd": {
         "ports": [
           "device_wrapper/req_compl_wd",
-          "ila_bar0_devregs/probe5"
+          "ila_bar0_devregs/probe5",
+          "ila_bar2_cache/probe2"
         ]
       },
       "device_wrapper_req_len": {
         "ports": [
           "device_wrapper/req_len",
-          "ila_bar0_devregs/probe1"
+          "ila_bar0_devregs/probe1",
+          "ila_bar2_cache/probe1"
         ]
       },
       "device_wrapper_req_mem": {
@@ -1863,7 +2061,8 @@
       "device_wrapper_req_tag": {
         "ports": [
           "device_wrapper/req_tag",
-          "ila_bar0_devregs/probe6"
+          "ila_bar0_devregs/probe6",
+          "ila_bar2_cache/probe3"
         ]
       },
       "device_wrapper_s_axis_cc_tdata": {
@@ -1951,31 +2150,36 @@
       "device_wrapper_wr_data": {
         "ports": [
           "device_wrapper/wr_data",
-          "dbg_wr_data_slice/Din"
+          "dbg_wr_data_slice/Din",
+          "dbg_bulk_wr_data_slice/Din"
         ]
       },
       "device_wrapper_wr_data_be": {
         "ports": [
           "device_wrapper/wr_data_be",
-          "dbg_wr_data_be_slice/Din"
+          "dbg_wr_data_be_slice/Din",
+          "dbg_bulk_wr_data_be_slice/Din"
         ]
       },
       "device_wrapper_wr_en": {
         "ports": [
           "device_wrapper/wr_en",
-          "ila_bar0_devregs/probe9"
+          "ila_bar0_devregs/probe9",
+          "ila_bar2_cache/probe8"
         ]
       },
       "device_wrapper_wr_eop": {
         "ports": [
           "device_wrapper/wr_eop",
-          "ila_bar0_devregs/probe14"
+          "ila_bar0_devregs/probe14",
+          "ila_bar2_cache/probe12"
         ]
       },
       "device_wrapper_wr_sop": {
         "ports": [
           "device_wrapper/wr_sop",
-          "ila_bar0_devregs/probe13"
+          "ila_bar0_devregs/probe13",
+          "ila_bar2_cache/probe11"
         ]
       },
       "pci_exp_rxn_0_2": {
@@ -2059,71 +2263,71 @@
       "pcie4_uscale_plus_0_m_axis_cq_tdata": {
         "ports": [
           "pcie4_uscale_plus_0/m_axis_cq_tdata",
-          "device_wrapper/m_axis_cq_tdata",
-          "ila_pcie_tlp_layer/probe0"
+          "ila_pcie_tlp_layer/probe0",
+          "device_wrapper/m_axis_cq_tdata"
         ]
       },
       "pcie4_uscale_plus_0_m_axis_cq_tkeep": {
         "ports": [
           "pcie4_uscale_plus_0/m_axis_cq_tkeep",
-          "device_wrapper/m_axis_cq_tkeep",
-          "ila_pcie_tlp_layer/probe2"
+          "ila_pcie_tlp_layer/probe2",
+          "device_wrapper/m_axis_cq_tkeep"
         ]
       },
       "pcie4_uscale_plus_0_m_axis_cq_tlast": {
         "ports": [
           "pcie4_uscale_plus_0/m_axis_cq_tlast",
-          "device_wrapper/m_axis_cq_tlast",
-          "ila_pcie_tlp_layer/probe3"
+          "ila_pcie_tlp_layer/probe3",
+          "device_wrapper/m_axis_cq_tlast"
         ]
       },
       "pcie4_uscale_plus_0_m_axis_cq_tuser": {
         "ports": [
           "pcie4_uscale_plus_0/m_axis_cq_tuser",
-          "device_wrapper/m_axis_cq_tuser",
-          "ila_pcie_tlp_layer/probe1"
+          "ila_pcie_tlp_layer/probe1",
+          "device_wrapper/m_axis_cq_tuser"
         ]
       },
       "pcie4_uscale_plus_0_m_axis_cq_tvalid": {
         "ports": [
           "pcie4_uscale_plus_0/m_axis_cq_tvalid",
-          "device_wrapper/m_axis_cq_tvalid",
-          "ila_pcie_tlp_layer/probe4"
+          "ila_pcie_tlp_layer/probe4",
+          "device_wrapper/m_axis_cq_tvalid"
         ]
       },
       "pcie4_uscale_plus_0_m_axis_rc_tdata": {
         "ports": [
           "pcie4_uscale_plus_0/m_axis_rc_tdata",
-          "device_wrapper/m_axis_rc_tdata",
-          "ila_pcie_tlp_layer/probe29"
+          "ila_pcie_tlp_layer/probe29",
+          "device_wrapper/m_axis_rc_tdata"
         ]
       },
       "pcie4_uscale_plus_0_m_axis_rc_tkeep": {
         "ports": [
           "pcie4_uscale_plus_0/m_axis_rc_tkeep",
-          "device_wrapper/m_axis_rc_tkeep",
-          "ila_pcie_tlp_layer/probe31"
+          "ila_pcie_tlp_layer/probe31",
+          "device_wrapper/m_axis_rc_tkeep"
         ]
       },
       "pcie4_uscale_plus_0_m_axis_rc_tlast": {
         "ports": [
           "pcie4_uscale_plus_0/m_axis_rc_tlast",
-          "device_wrapper/m_axis_rc_tlast",
-          "ila_pcie_tlp_layer/probe32"
+          "ila_pcie_tlp_layer/probe32",
+          "device_wrapper/m_axis_rc_tlast"
         ]
       },
       "pcie4_uscale_plus_0_m_axis_rc_tuser": {
         "ports": [
           "pcie4_uscale_plus_0/m_axis_rc_tuser",
-          "device_wrapper/m_axis_rc_tuser",
-          "ila_pcie_tlp_layer/probe30"
+          "ila_pcie_tlp_layer/probe30",
+          "device_wrapper/m_axis_rc_tuser"
         ]
       },
       "pcie4_uscale_plus_0_m_axis_rc_tvalid": {
         "ports": [
           "pcie4_uscale_plus_0/m_axis_rc_tvalid",
-          "device_wrapper/m_axis_rc_tvalid",
-          "ila_pcie_tlp_layer/probe33"
+          "ila_pcie_tlp_layer/probe33",
+          "device_wrapper/m_axis_rc_tvalid"
         ]
       },
       "pcie4_uscale_plus_0_pci_exp_txn1": {
@@ -2141,8 +2345,8 @@
       "pcie4_uscale_plus_0_pcie_cq_np_req_count": {
         "ports": [
           "pcie4_uscale_plus_0/pcie_cq_np_req_count",
-          "device_wrapper/pcie_cq_np_req_count",
-          "ila_pcie_tlp_layer/probe7"
+          "ila_pcie_tlp_layer/probe7",
+          "device_wrapper/pcie_cq_np_req_count"
         ]
       },
       "pcie4_uscale_plus_0_pcie_rq_seq_num0": {
@@ -2208,42 +2412,44 @@
       "pcie4_uscale_plus_0_s_axis_cc_tready": {
         "ports": [
           "pcie4_uscale_plus_0/s_axis_cc_tready",
-          "device_wrapper/s_axis_cc_tready",
-          "ila_pcie_tlp_layer/probe13"
+          "ila_pcie_tlp_layer/probe13",
+          "device_wrapper/s_axis_cc_tready"
         ]
       },
       "pcie4_uscale_plus_0_s_axis_rq_tready": {
         "ports": [
           "pcie4_uscale_plus_0/s_axis_rq_tready",
-          "device_wrapper/s_axis_rq_tready",
-          "ila_pcie_tlp_layer/probe19"
+          "ila_pcie_tlp_layer/probe19",
+          "device_wrapper/s_axis_rq_tready"
         ]
       },
       "pcie4_uscale_plus_0_user_clk": {
         "ports": [
           "pcie4_uscale_plus_0/user_clk",
-          "device_wrapper/user_clk",
           "ila_pcie_tlp_layer/clk",
-          "ila_bar0_devregs/clk"
+          "ila_bar0_devregs/clk",
+          "device_wrapper/user_clk",
+          "ila_bar2_cache/clk"
         ]
       },
       "pcie4_uscale_plus_0_user_lnk_up": {
         "ports": [
           "pcie4_uscale_plus_0/user_lnk_up",
-          "device_wrapper/user_lnk_up",
           "ila_pcie_ltssm/probe1",
           "ila_pcie_tlp_layer/probe36",
-          "ila_bar0_devregs/probe47"
+          "ila_bar0_devregs/probe47",
+          "device_wrapper/user_lnk_up"
         ]
       },
       "pcie4_uscale_plus_0_user_reset": {
         "ports": [
           "pcie4_uscale_plus_0/user_reset",
           "util_vector_logic_0/Op1",
-          "device_wrapper/user_reset",
           "ila_pcie_ltssm/probe3",
           "ila_pcie_tlp_layer/probe35",
-          "ila_bar0_devregs/probe46"
+          "ila_bar0_devregs/probe46",
+          "device_wrapper/user_reset",
+          "ila_bar2_cache/probe18"
         ]
       },
       "pcie_device_wrapper_0_m_axis_cq_tready": {

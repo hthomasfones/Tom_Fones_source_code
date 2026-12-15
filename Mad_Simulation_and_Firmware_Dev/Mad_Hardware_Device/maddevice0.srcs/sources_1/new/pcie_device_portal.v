@@ -153,6 +153,9 @@ module pcie_device_portal #(
   (* mark_debug = "true" *) output wire [ADDR_W-1:0] dbg_tx_rd_addr,
   (* mark_debug = "true" *) output wire [MEM_W-1:0] dbg_tx_rd_data,
   (* mark_debug = "true" *) output wire [1:0] dbg_rd_bar_region,
+  output wire [1:0]  dbg_wr_bar_region,
+  output wire [20:0] dbg_wr_addr_full,
+  
   (* mark_debug = "true" *) output wire [31:0] dbg_rd_data_s0,
   (* mark_debug = "true" *) output wire [31:0] dbg_rd_data_s0_hi,
   (* mark_debug = "true" *) output wire [31:0] dbg_rd_data_in,
@@ -2000,6 +2003,8 @@ end
   assign dbg_regs_araddr = regs_araddr;
   assign dbg_regs_wdata  = regs_wdata;
   assign dbg_rd_bar_region = req_addr[22:21];
+  assign dbg_wr_bar_region = wr_bar_region;
+  assign dbg_wr_addr_full  = wr_addr[20:0];
   
   assign dbg_axiw_pending   = axiw_pending;
   assign dbg_portal_wr_busy = portal_wr_busy;
