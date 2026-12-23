@@ -239,7 +239,7 @@ static void mbdt_process_io(PMADBUSOBJ pmadbusobj, IoType iotype)
     u32 msidx = 0; //default to legacy-int
     U8 bMSI = pmadbusobj->pcidev.msi_cap;
     u32 IntEnable = ioread32(&pmadregs->IntEnable);
-    u32 Status;
+    //u32 Status;
 
     if (bMSI)
         {msidx = iotype - 1;}
@@ -367,11 +367,23 @@ void mbdt_process_cache_io(PMADBUSOBJ pmadbusobj, bool write, u32 msidx)
 	__iomem U8*      pCacheData = (__iomem u8*)pmadregs;
     u32 IntID =      ioread32(&pmadregs->IntID);
     u32 Status =     ioread32(&pmadregs->Status);
-    u32 CacheIndx = 0;
+    u32 CacheIndx =  (write) ? ioread32(&pmadregs->CacheIndxWr) : 
+                               ioread32(&pmadregs->CacheIndxRd);
+
+    if (CacheIndx >= MAD_DEVICE_DATA_SECTORS) //Out-of-bounds - bad address
+        {
+        Status |= MAD_STATUS_OVER_UNDER_ERR_BIT;
+        iowrite32(Status, &pmadregs->Status);
+
+        IntID  |= MAD_INT_STATUS_ALERT_BIT;
+        IntID  |= (write) ? MAD_INT_BUFRD_OUTPUT_BIT : MAD_INT_BUFRD_INPUT_BIT;
+        iowrite32(IntID, &pmadregs->IntID);
+
+        return;  
+        }        
 
  	if (write)
 	    {
-        CacheIndx = ioread32(&pmadregs->CacheIndxWr);
         iowrite32((IntID | MAD_INT_BUFRD_OUTPUT_BIT), &pmadregs->IntID);
 		pDevData += ((u64)(CacheIndx * MAD_CACHE_SIZE_BYTES));
 		pCacheData += MAD_WRITE_CACHE_OFFSET;
@@ -396,16 +408,17 @@ void mbdt_process_cache_io(PMADBUSOBJ pmadbusobj, bool write, u32 msidx)
 	    }
 	else //cache read
 	    {
-        CacheIndx = ioread32(&pmadregs->CacheIndxRd);
         iowrite32((IntID | MAD_INT_BUFRD_INPUT_BIT), &pmadregs->IntID);
         //Pull the device data into the cache,... 
 	    pDevData += ((u64)(CacheIndx * MAD_SECTOR_SIZE));
 		pCacheData += MAD_READ_CACHE_OFFSET;
         memcpy_fromio(bouncebufr, pDevData, MAD_CACHE_SIZE_BYTES);
         memcpy_toio(pCacheData, bouncebufr, MAD_CACHE_SIZE_BYTES);
-        iowrite32((CacheIndx + MAD_CACHE_NUM_SECTORS), &pmadregs->CacheIndxRd);
-		
-    	if (Status & MAD_STATUS_READ_CACHE_EMPTY_BIT)
+        
+        if ((Status & MAD_STATUS_READ_CACHE_EMPTY_BIT) == 0)
+            {iowrite32((CacheIndx + MAD_CACHE_NUM_SECTORS), 
+                       &pmadregs->CacheIndxRd);}
+		else
 		    {
             IntID |= (MAD_INT_STATUS_ALERT_BIT | MAD_INT_BUFRD_INPUT_BIT); 
             iowrite32(IntID, &pmadregs->IntID);

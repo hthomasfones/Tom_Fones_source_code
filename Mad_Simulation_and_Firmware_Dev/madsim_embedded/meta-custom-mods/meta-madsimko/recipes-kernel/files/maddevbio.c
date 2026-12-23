@@ -112,6 +112,7 @@ static int maddevb_system_ioctl(struct block_device* bdev, fmode_t mode,
             flags = (int)MADDEVB_GENHD_FLAGS;
             PINFO("maddevb_system_ioctl... cdrom_get_caps; dev#=%d flags=x%X\n",
                   (int)pmaddev->devnum, flags);
+            rc = 0;      
             break;
 
         case CDROMCLOSETRAY:
@@ -125,17 +126,19 @@ static int maddevb_system_ioctl(struct block_device* bdev, fmode_t mode,
         case CDROM_CHANGER_NSLOTS:
         case CDROM_LOCKDOOR:	
         case CDROM_DEBUG: 
-            PINFO("maddevb_io_system_ioctl... cdrom_ioctl dev#=%d rc=%d\n",
+            rc = -EOPNOTSUPP; 
+            PWARN("maddevb_io_system_ioctl... cdrom_ioctl dev#=%d rc=%d\n",
                   (int)pmaddev->devnum, rc);
             break;
 
         default:;
-            PINFO("maddevb_io_system_ioctl... dev#=%d cmd=x%X not a system ioctl\n",
+            rc = -ENOTTY;
+            PWARN("maddevb_io_system_ioctl... dev#=%d cmd=x%X not a system ioctl\n",
                   (int)pmaddev->devnum, cmd);
         }
 
     if (rc < 0)
-        {PINFO("maddevb_io_system_ioctl... dev#=%d rc=%d\n",
+        {PWARN("maddevb_io_system_ioctl... dev#=%d rc=%d\n",
                 (int)pmaddev->devnum, rc);}
 
     return rc;
@@ -158,13 +161,13 @@ int maddevb_ioctl(struct block_device* bdev, fmode_t mode,
 	ASSERT((int)(pmaddev != NULL));
     ASSERT((int)(pmdblkdev->gdisk == bdev->bd_disk));
 	//ASSERT(bdev_inode(bdev));
-    PINFO("maddevb_ioctl... dev#=%d blkdev=%px fmode=x%X cmd=x%X arg=x%X\n",
-		  (int)pmaddev->devnum, bdev, mode, cmd, (int)arg);
+    PINFO("maddevb_ioctl... dev#=%d blkdev=%px fmode=x%X cmd=x%X arg=x%lX\n",
+		  (int)pmaddev->devnum, bdev, mode, cmd, arg);
   
     mutex_lock(&pmaddev->devmutex);
 
     sysrc = maddevb_system_ioctl(bdev, mode, cmd, arg);
-    if (sysrc != -ENOSYS)
+    if (sysrc != -ENOTTY) //Unrecognized system ioctl
         {
         retval = sysrc;
 		goto pmdblkio_ioctl_end;
@@ -175,16 +178,19 @@ int maddevb_ioctl(struct block_device* bdev, fmode_t mode,
 	if ((_IOC_TYPE(cmd) != MADDEV_IOCTL_MAGIC)  ||
         (_IOC_NR(cmd) > MADDEV_IOCTL_MAX_NBR))
 	    {
-        retval = -ENOSYS;
+        retval = -ENOTTY;
 		goto pmdblkio_ioctl_end;
 	    }
 
-    err = !access_ok((void __user *)arg, _IOC_SIZE(cmd));
-	if (err)
-	    {
-   		retval = -EINVAL;
- 		goto pmdblkio_ioctl_end;
-	    }
+    if ((_IOC_DIR(cmd) != _IOC_NONE) && (_IOC_SIZE(cmd) > 0))
+        {
+        err = !access_ok((void __user *)arg, _IOC_SIZE(cmd));
+	    if (err)
+	        {
+   		    retval = -EFAULT; //bad address
+ 		    goto pmdblkio_ioctl_end;
+	        }
+        }
  
     //If the ioctl queue is not free we return
     if (pmaddev->ioctl_f != eIoReset)
@@ -200,7 +206,7 @@ int maddevb_ioctl(struct block_device* bdev, fmode_t mode,
             //maddev_acquire_lock_disable_ints(&pmaddev->devlock, &flags1);
             //memcpy_toio(&gMadRegsRst, pmadregs, sizeof(MADREGS)); //Hard-coded init values
             //maddev_enable_ints_release_lock(&pmaddev->devlock, &flags1);
-            retval = -ENOSYS;
+            retval = -EOPNOTSUPP;
             break;
 
 	    case MADDEV_IOCTL_RESET: //Reset all index registers
@@ -216,14 +222,14 @@ int maddevb_ioctl(struct block_device* bdev, fmode_t mode,
             break;
 
 	    default:
-		    retval = -ENOSYS;
+		    retval = -ENOTTY;
 	    } /* */
 
 pmdblkio_ioctl_end:;		
     mutex_unlock(&pmaddev->devmutex);   
     
     if (retval != 0)
-       {PERR("maddevb_io_ioctl... devnum=%d rc=%ld\n", 
+       {PWARN("maddevb_io_ioctl... devnum=%d rc=%ld\n", 
 		     (int)pmaddev->devnum, retval);}
 
 	return (int)retval;

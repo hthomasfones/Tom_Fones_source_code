@@ -367,7 +367,7 @@ long maddevc_ioctl(struct file *fp, unsigned int cmd, unsigned long arg)
         (_IOC_NR(cmd) > MADDEV_IOCTL_MAX_NBR))
         {
 		PINFO( "maddev_ioctl returning -ENOSYS\n");
-		return -ENOSYS;
+		return -ENOTTY;
         }
 
 	/* The direction is a bitmask, and VERIFY_WRITE catches R/W
@@ -377,8 +377,8 @@ long maddevc_ioctl(struct file *fp, unsigned int cmd, unsigned long arg)
     err = !access_ok(/*VERIFY_WRITE,*/ (void __user *)arg, _IOC_SIZE(cmd));
 	if (err)
         {
-		PINFO( "maddev_ioctl returning -EACCES\n");
-		return -EACCES;
+		PINFO( "maddev_ioctl returning -EFAULT\n");
+		return -EFAULT;
         }
 
     //If the ioctl queue is not free we return
@@ -483,14 +483,17 @@ long maddevc_ioctl(struct file *fp, unsigned int cmd, unsigned long arg)
         //Not implemented
 	    case MADDEV_IOCTL_GET_ENABLE:
 	    case MADDEV_IOCTL_GET_CONTROL:
+            retval = -ENOTSUPP;
+            break;
+
 	    default:
-            retval = -ENOSYS;
-		    PERR("maddev_ioctl... dev#=%d rc=%ld\n", 
+            retval = -ENOTTY;
+		    PWARN("maddev_ioctl... dev#=%d rc=%ld\n", 
                  (int)pmaddev->devnum, retval);
 	    }
 
     if (mutex_is_locked(&pmaddev->devmutex)) 
-        mutex_unlock(&pmaddev->devmutex);
+        {mutex_unlock(&pmaddev->devmutex);}
 
 	return retval;
 }

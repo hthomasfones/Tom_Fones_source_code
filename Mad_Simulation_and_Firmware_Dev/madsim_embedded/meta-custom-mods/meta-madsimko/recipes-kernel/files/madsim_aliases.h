@@ -35,10 +35,18 @@
 //
 #undef   pci_register_driver
 #define  pci_register_driver    pcisim_register_driver
+
+#undef   pci_unregister_driver
 #define  pci_unregister_driver  pcisim_unregister_driver
-#define  register_device        sim_register_device
-#define  unregister_device      sim_unregister_device
+
+#undef   pci_get_device 
 #define  pci_get_device         pcisim_get_device
+
+#undef   pci_set_drvdata
+#undef   pci_get_drvdata
+#define  pci_get_drvdata        pcisim_get_drvdata
+#define  pci_set_drvdata        pcisim_set_drvdata
+
 #define  pci_read_config_byte   pcisim_read_config_byte
 #define  pci_read_config_word   pcisim_read_config_word
 #define  pci_read_config_dword  pcisim_read_config_dword
@@ -67,6 +75,9 @@
 #define  pci_free_irq_vectors  pcisim_free_irq_vectors
 #undef   pci_irq_vector 
 #define  pci_irq_vector        pcisim_irq_vector
+
+#define  register_device        sim_register_device
+#define  unregister_device      sim_unregister_device
 #undef   free_irq 
 #define  free_irq              sim_free_irq
 
@@ -98,6 +109,8 @@ extern int    sim_register_device(struct device* pDevice, u32 devnum, char* devn
 extern void   sim_unregister_device(struct device* pDevice, u32 devnum);
 extern int    pcisim_enable_device(struct pci_dev* pcidev);
 extern int    pcisim_disable_device(struct pci_dev* pcidev);
+extern void   pcisim_set_drvdata(struct pci_dev* pPciDev, void *drvdata);
+extern void*  pcisim_get_drvdata(struct pci_dev* pPciDev);
 extern int    pcisim_enable_msi_block(struct pci_dev* pcidev, int num);
 extern void   pcisim_disable_msi(struct pci_dev* pPciDev);
 

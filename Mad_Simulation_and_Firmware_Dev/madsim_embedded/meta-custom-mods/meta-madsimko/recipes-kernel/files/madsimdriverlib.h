@@ -42,7 +42,7 @@ void   SimInitPciCnfgSpace(char* PciCnfgSpace);
 int    madbus_init_pci_config(PMADBUSOBJ pmadbusobj, bool bMSI);
 void   madbus_init_pcidev(PMADBUSOBJ pmadbusobj, bool bMSI);
 
-#ifdef _SIM_DRIVER_
+//#ifdef _SIM_DRIVER_
 //
 #ifdef _DEVICE_DRIVER_MAIN_ 
 //These defines belong in only one source module
@@ -446,6 +446,28 @@ struct device_private* maddev_priv_data[4] =
        {NULL, &maddev_priv_data1, &maddev_priv_data2, &maddev_priv_data3};
 #endif //0
 
+void pcisim_set_drvdata(struct pci_dev* pPcidev, void* pdrvdata);
+void pcisim_set_drvdata(struct pci_dev* pPcidev, void* pdrvdata)
+{
+    u32 devnum = pPcidev->dev.id;
+    PMADBUSOBJ pmadbusobj = &madbus_objects[devnum];
+    pmadbusobj->pcidev.dev.driver_data = pdrvdata;
+    PINFO("pcisim_set_drvdata... dev#=%d pdrvdata=%px\n", devnum, pdrvdata);
+}
+
+void* pcisim_get_drvdata(struct pci_dev* pPcidev);
+void* pcisim_get_drvdata(struct pci_dev* pPcidev)
+{
+    u32 devnum = pPcidev->dev.id;
+    PMADBUSOBJ pmadbusobj = &madbus_objects[devnum];
+    void* pdrvdata = pmadbusobj->pcidev.dev.driver_data;
+
+    PINFO("pcisim_get_drvdata... dev#=%d pdrvdata=%px\n", devnum, pdrvdata);
+    return pdrvdata;
+}
+EXPORT_SYMBOL_GPL(pcisim_get_drvdata);
+EXPORT_SYMBOL_GPL(pcisim_set_drvdata);
+
 // This function implements a simulation of the equivalent pci function
 // It returns an initialized pci_dev from the next available bus slot
 //
@@ -747,11 +769,11 @@ int pcisim_alloc_irq_vectors(struct pci_dev *pdev, unsigned int min_vecs,
 int pcisim_alloc_irq_vectors(struct pci_dev *pdev, unsigned int min_vecs, 
 		                     unsigned int max_vecs, unsigned int flags)
 {
-    int rc; 
+    //int rc; 
     PMADBUSOBJ pmadbusobj = container_of(pdev, MADBUSOBJ, pcidev);
  
     PINFO("pcisim_alloc_irq_vectors... dev#=%d min_vecs=%u max_vecs=%u flags=%u\n",
-          (int)pmadbusobj->devnum, min_vecs, max_vecs, flags, rc);  
+          (int)pmadbusobj->devnum, min_vecs, max_vecs, flags);  
     
     if (pmadbusobj->pci_devid == 0)
         {return -ENODEV;}
@@ -1168,6 +1190,6 @@ int simdma_set_mask_and_coherent(struct device *pdev, u64 mask)
 EXPORT_SYMBOL_GPL(simdma_set_mask_and_coherent);
 
 #endif //_DEVICE_DRIVER_MAIN_
-#endif //_SIM_DRIVER_
+//#endif //_SIM_DRIVER_
 //
 #endif  //_SIM_DRVR_LIB_

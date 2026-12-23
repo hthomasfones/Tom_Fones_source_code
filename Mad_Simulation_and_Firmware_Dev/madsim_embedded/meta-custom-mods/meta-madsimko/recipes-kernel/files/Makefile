@@ -1,4 +1,4 @@
-# obj-m := madbus.o maddevc.o maddevb.o
+obj-m := madbus.o maddevc.o maddevb.o
 obj-m := maddevc.o maddevb.o
 obj-m := madbus.o maddevc.o maddevb.o
 
