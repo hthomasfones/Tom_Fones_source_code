@@ -92,9 +92,9 @@ bool g_blocking = true;
 module_param_named(blocking, g_blocking, bool, 0444);
 MODULE_PARM_DESC(blocking, "Register as a blocking blk-mq driver device");
 
-bool shared_tags = false;
-module_param(shared_tags, bool, 0444);
-MODULE_PARM_DESC(shared_tags, "Share tag set between devices for blk-mq");
+bool g_shared_tags = false;
+module_param(g_shared_tags, bool, 0444);
+MODULE_PARM_DESC(g_shared_tags, "Share tag set between devices for blk-mq");
 
 int g_irqmode = NULL_IRQ_SOFTIRQ;
 //
@@ -423,7 +423,7 @@ long maddevr_ioctl(struct file *fp, unsigned int cmd, unsigned long arg)
 	U32  remains = 0;
     u32 IntId = 0;
     u32 Status = 0;
-    U32 flags1 = 0;
+    ulong flags1 = 0;
     __iomem u8*  devcache = NULL;
  
 	PINFO("maddevr_ioctl... dev#=%d fp=%px cmd=x%X arg=x%lX cmd_size=%zu\n",
@@ -686,7 +686,7 @@ long maddevr_ioctl(struct file *fp, unsigned int cmd, unsigned long arg)
 	    case MADDEV_IOCTL_GET_ENABLE:
 	    case MADDEV_IOCTL_GET_CONTROL:
 	    default:
-		    retval = -ENOSYS;
+		    retval = -ENOTTY;
 	    }
 
     if (mutex_is_locked(&pmaddev->devmutex))

@@ -164,8 +164,8 @@ void maddevc_program_stream_io(spinlock_t *splock, __iomem MADREGS *pmadregs,
                                phys_addr_t HostAddr, U32 offset, bool bH2D);
 void maddev_reset_io_registers(struct mad_dev_obj *pmaddev, spinlock_t *splock);
 int maddev_status_to_errno(int devnum, __iomem MADREGS *pmadregs);
-U32 maddev_wait_get_io_status(struct mad_dev_obj *pmaddev, wait_queue_head_t* io_q,
-                              U32* io_f, spinlock_t* plock0); 
+s32 maddev_wait_get_io_status(struct mad_dev_obj *pmaddev, wait_queue_head_t* io_q,
+                              s32* io_f, spinlock_t* plock0); 
 void maddev_get_pciconfig_sim(void* pPciCnfg, U32 Len);
 int  maddev_acquire_pci_resrcs(/*struct pci_dev* pPcidev,*/ 
                              PMADDEVOBJ pmaddev, U16 NumIrqs);
@@ -202,8 +202,9 @@ irq_handler_t maddev_select_isr_function(int msinum);
 void maddev_vma_open(struct vm_area_struct* vma);
 void maddev_vma_close(struct vm_area_struct* vma);
 void maddev_kset_unregister(void);
-void maddev_read_bars_from_config(PMADDEVOBJ pmaddev, 
-                                  phys_addr_t BaseAddr, phys_addr_t CachePA);
+void maddev_read_bars_from_config(PMADDEVOBJ pmaddev, resource_size_t BaseAddr,
+                                  resource_size_t CachePA, 
+                                  resource_size_t DevStore);
 int maddev_setup_irq_vectors(/*struct pci_dev* pPcidev,*/ PMADDEVOBJ pmaddev, 
                              int minvecs, int maxvecs, bool bMSI);
 void maddev_release_pci_device(PMADDEVOBJ pmaddev);
@@ -302,25 +303,26 @@ maddev_set_count_bits(U32 Count, U32 CountMask, U32 ShiftVal, U32 Mltpl)
     return (CountBits & CountMask);
 }
 
-//This function 1st acquires the device spinlock and then disables interrupts
+//This function save and disables local interrupts, then acquires the device spinlock
 //on the current processor
 static inline void 
-maddev_acquire_lock_disable_ints(spinlock_t* splock, U32* Flags)
+maddev_acquire_lock_disable_ints(spinlock_t* splock, ulong* Flags)
 {
     ulong flags; 
-    ASSERT((int)(spin_is_locked(splock) == 0));
+    lockdep_assert_not_held(splock);
     spin_lock_irqsave(splock, flags);
     lockdep_assert_held(splock);
     *Flags = flags;
 }
 
-//This function 1st restores the previous interrupt state on the current processor
-//and then releases the device spinlock  
+// Release the device spinlock, then restore the
+// previous local interrupt state.
 static inline void 
-maddev_enable_ints_release_lock(spinlock_t* splock, U32* Flags)
+maddev_enable_ints_release_lock(spinlock_t* splock, ulong* Flags)
 {
     lockdep_assert_held(splock);
     spin_unlock_irqrestore(splock, (const ulong)*Flags); 
+    lockdep_assert_not_held(splock);
 }
 
 static inline void 
@@ -365,9 +367,6 @@ maddev_iounmap(struct pci_dev *pcidev, void __iomem * mbarx)
 
     return;
 }
-
-
-
 
 static inline void 
 maddev_dma_unmap_sglist(struct device* pdev, struct scatterlist sgl[],

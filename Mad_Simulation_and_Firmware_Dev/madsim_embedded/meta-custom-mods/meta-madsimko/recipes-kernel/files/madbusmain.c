@@ -563,6 +563,8 @@ int rc = 0;
     pmadbusobj->MadDevPA = 0LL;
     switch (geAllocOrder) 
         {
+        case MAD_PAGE_ORDER_KMALLOC_1MB:
+            fallthrough;
         case eKmallocBytes: //MAD_PAGE_ORDER_KMALLOC_BYTES:
             pmadbusobj->pmadregs = 
             (PMADREGS)kmalloc(alloc_size, gfpflags);
@@ -664,12 +666,14 @@ int rc = 0;
     pmadbusobj->BarFlags[1] = IORESOURCE_MEM;
 
     //The data region 
-    pmadbusobj->BarStart[2] = pmadbusobj->MadDevPA + MAD_DEVICE_DATA_OFFSET;
+    //pmadbusobj->BarStart[2] = pmadbusobj->MadDevPA + MAD_DEVICE_DATA_OFFSET;
+    pmadbusobj->BarStart[2] = pmadbusobj->MadDevPA + 
+                              MAD_BAR0_APERTURE_SIZE + MAD_BAR2_APERTURE_SIZE;
     pmadbusobj->BarLen[2]   = MAD_BAR4_APERTURE_SIZE; /* actual BAR4 aperture size */;
     pmadbusobj->BarFlags[2] = IORESOURCE_MEM;
 
-    memset(pmadbusobj->pmadregs, 0x77, MAD_DEVICE_MAP_MEM_SIZE); //The whole device
-    memset(pmadbusobj->pmadregs, 0x00, MAD_DEVICE_MEM_SIZE_NODATA); //Just the registers
+    memset(pmadbusobj->pmadregs, 0xff, MAD_DEVICE_MAP_MEM_SIZE); //The whole device
+    memset(pmadbusobj->pmadregs, 0x00, MAD_DEVICE_DATA_OFFSET);  // registers + cache
     pmadbusobj->alloc_size = alloc_size;
  
     PINFO("madbus_alloc_device_memory... dev#=%d order=%d \npPage=%px PA=x%llX kva=%px #pages=%ld alloc_size=%llu:x%llX\n",

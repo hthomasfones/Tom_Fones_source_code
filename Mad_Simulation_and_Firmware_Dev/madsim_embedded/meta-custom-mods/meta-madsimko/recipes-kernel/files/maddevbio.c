@@ -156,7 +156,7 @@ int maddevb_ioctl(struct block_device* bdev, fmode_t mode,
 	int err = 0;
 	long retval = 0;
     int  sysrc = 0;
-    U32  flags1 = 0;
+    ulong  flags1 = 0;
 
 	ASSERT((int)(pmaddev != NULL));
     ASSERT((int)(pmdblkdev->gdisk == bdev->bd_disk));
@@ -375,7 +375,7 @@ maddevb_direct_io(struct file *filp, const char __user *usrbufr,
 
 //Build the hardware scatter-gather list from the os scatterlist
 int maddevb_init_sglist_io(PMADDEVOBJ pmaddev, struct scatterlist *sglist, 
-	                       U32 sgl_size, sector_t tsector, sector_t nr_sectors, 
+	                       u32 sgl_size, sector_t tsector, sector_t nr_sectors, 
                            bool bH2D, bool bInitIO)
 {
     MADREGS __iomem *pmadregs = pmaddev->pDevBase;
@@ -383,20 +383,23 @@ int maddevb_init_sglist_io(PMADDEVOBJ pmaddev, struct scatterlist *sglist,
     phys_addr_t CDPP  = BCDPP;
     MAD_DMA_CHAIN_ELEMENT __iomem *pHwSgle = pmadregs->SgDmaUnits; //phys_to_virt(CDPP);
     struct scatterlist *psgle = sglist;
-    U32    IntEnable = (bH2D) ? 
+    u32    IntEnable = (bH2D) ? 
                    (MAD_INT_STATUS_ALERT_BIT | MAD_INT_DMA_OUTPUT_BIT) : 
                    (MAD_INT_STATUS_ALERT_BIT | MAD_INT_DMA_INPUT_BIT);
     //
-    U32    DevDataOfst = (tsector * MAD_SECTOR_SIZE);
-    U32    DmaCntl   = (bH2D) ? (MAD_DMA_CNTL_INIT | MAD_DMA_CNTL_H2D_BIT) :
+    u32    DevDataOfst = (tsector * MAD_SECTOR_SIZE);
+    u32    DmaCntl   = (bH2D) ? (MAD_DMA_CNTL_INIT | MAD_DMA_CNTL_H2D_BIT) :
                                  MAD_DMA_CNTL_INIT;
-    U32    CntlReg   = MAD_CONTROL_CHAINED_DMA_BIT;
-    U32    flags1    = 0; 
-    U32    j = 0;
+    u32    CntlReg   = MAD_CONTROL_CHAINED_DMA_BIT;
+    ulong    flags1    = 0; 
+    u32     j = 0;
   
     PINFO("maddevb_init_sglist_io... dev#=%d BCDPP=%llx sgl_size=%u #sectors=%u wr=%d\n",
           (int)pmaddev->devnum, BCDPP, (uint32_t)sgl_size, 
           (uint32_t)nr_sectors, bH2D);
+
+     if (sgl_size > MAD_SGDMA_MAX_LIST_ENTRYS)
+         {return -EINVAL;}    
 
     pmaddev->ioctl_f = eIoPending;
     maddev_acquire_lock_disable_ints(&pmaddev->devlock, &flags1);
@@ -473,7 +476,7 @@ irqreturn_t maddevb_isr_worker_fn(int irq, void* pdevobj, int msinum)
 	__iomem MADREGS  *pmadregs = pmaddev->pDevBase;
     U32 devnum = ioread32(&pmadregs->Devnum);
 	//
-	U32 flags1 = 0;
+	ulong flags1 = 0;
 
     if (devnum == 0)
         {
@@ -603,7 +606,6 @@ void maddevb_dpctask(ulong indx)
 {
 	PMADDEVOBJ  pmaddev = 
                 (PMADDEVOBJ)((u8*)mad_dev_objects + (MADDEV_UNIT_SIZE * indx));  
-	//__iomem MADREGS  *pmadregs   = pmaddev->pDevBase;
     PMADREGS    pIntState = (PMADREGS)&pmaddev->IntRegState;
 	u32 IntID     = pIntState->IntID;
 	u32 Status    = pIntState->Status & MAD_STATUS_ERROR_MASK;
@@ -623,9 +625,9 @@ void maddevb_dpctask(ulong indx)
 
     if ((IntID & MAD_INT_DMA_INPUT_BIT) || (IntID & MAD_INT_DMA_OUTPUT_BIT))
         {
-        if (pmaddev->ioctl_f == eIoPending)
+        if (READ_ONCE(pmaddev->ioctl_f) == eIoPending)
             {
-            pmaddev->ioctl_f = rc;
+            smp_store_release(&pmaddev->ioctl_f, rc);
             wake_up(&pmaddev->ioctl_q);
             }
         else
@@ -795,7 +797,7 @@ ssize_t maddevb_xfer_sgdma_bvecs(PMADDEVOBJ pmaddev,
     //ssize_t iocount = 0;
     size_t  bvlen_totl = 0;
     u32  totl_sectors = 0;
-    U32 flags1 = 0; 
+    ulong flags1 = 0; 
     U64    CDPP;
     long int lrc = -EADDRNOTAVAIL;
     U32 j;

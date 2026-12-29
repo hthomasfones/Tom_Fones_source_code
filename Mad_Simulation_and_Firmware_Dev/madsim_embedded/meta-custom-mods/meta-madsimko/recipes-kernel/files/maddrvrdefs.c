@@ -222,7 +222,7 @@ loff_t maddev_llseek(struct file *fp, loff_t off, int whence)
 	struct mad_dev_obj *pmaddev = fp->private_data;
     __iomem MADREGS *pmadregs = pmaddev->pDevBase; 
 	loff_t newpos = 0;
-   	U32 flags1 = 0;
+   	ulong flags1 = 0;
     int rc = 0;
 
 	PINFO("maddev_llseek... dev#=%d lseek=%ld\n",
@@ -333,7 +333,7 @@ int maddev_setup_device(PMADDEVOBJ pmaddev, struct pci_dev** ppPcidevTmp,
     struct device*  pdev = NULL;
     int rc = 0;
     u16 num_irqs = 0;
-    U32 flags1 = 0;
+    ulong flags1 = 0;
 
     #ifdef _BLOCKIO_
     devno = MKDEV(reg_blkdev_major, i);
@@ -807,16 +807,15 @@ int maddev_acquire_pci_resrcs(PMADDEVOBJ pmaddev, u16 NumIrqs)
     //unsigned int irq_flags = bMSI ? PCI_IRQ_MSI : PCI_IRQ_INTX;
 
     int rc = 0;
-    phys_addr_t BaseAddr = 0;
+    resource_size_t BaseAddr = 0;
+    resource_size_t CachePA = 0;
+    resource_size_t DataStore = 0;
     phys_addr_t BCDPP = 0;
-    phys_addr_t CachePA = 0;
-    phys_addr_t DataStore = 0;
-    U64 Bar0end       = 0;
+    resource_size_t Bar0end  = 0;
     u32 Devnum = 0;
     int numirqs = 0;
-    //__iomem MADREGS *pmadregs = NULL;
     PMADREGS pmadregs = NULL;
-    uint32_t ResFlags;
+    unsigned long ResFlags;
     U8  PciCnfgU8;
  
     rc = pci_enable_device(pPcidev);
@@ -834,12 +833,12 @@ int maddev_acquire_pci_resrcs(PMADDEVOBJ pmaddev, u16 NumIrqs)
     CachePA  = pci_resource_start(pPcidev, 2);
     DataStore = pci_resource_start(pPcidev, 4);
 
-    PINFO("maddev_acquire_pci_resrcs:pci_resource_start... dev#=%d, BaseAddr=x%llX CachePA=x%llX DataStore=%llx\n",
+    PINFO("maddev_acquire_pci_resrcs:pci_resource_start... \ndev#=%d, BaseAddr=%llX CachePA=%llX DataStore=%llx\n",
           (int)pmaddev->devnum, BaseAddr, CachePA, DataStore);
  
     SIMULATION_ASSERT((int)(CachePA == (BaseAddr + MAD_READ_CACHE_OFFSET)));
 
-    maddev_read_bars_from_config(pmaddev, BaseAddr, CachePA);
+    maddev_read_bars_from_config(pmaddev, BaseAddr, CachePA, DataStore);
 
     rc = pci_request_region(pPcidev, 0, pmaddev->devname);
     if (rc != 0)
@@ -924,11 +923,13 @@ int maddev_acquire_pci_resrcs(PMADDEVOBJ pmaddev, u16 NumIrqs)
 }
 
 void maddev_read_bars_from_config(PMADDEVOBJ pmaddev, 
-                                  phys_addr_t BaseAddr, phys_addr_t CachePA)
+                                  resource_size_t BaseAddr,
+                                  resource_size_t CachePA,
+                                  resource_size_t DevStore)
 {
     struct pci_dev* pPcidev = pmaddev->pPcidev; 
-    U64 PciCnfgU64_0 = 0;
-    U64 PciCnfgU64_2 = 0;
+    u64 PciCnfgU64_0 = 0;
+    u64 PciCnfgU64_2 = 0;
     U64 PciCnfgU64_4 = 0;
     uint32_t PciCnfgLo = 0;
     uint32_t PciCnfgHi = 0;
@@ -938,14 +939,16 @@ void maddev_read_bars_from_config(PMADDEVOBJ pmaddev,
     if (rc == 0)
         {rc = pci_read_config_dword(pPcidev, (PCI_BASE_ADDRESS_1), &PciCnfgHi);}
     if (rc == 0)    
-        {PciCnfgU64_0 = ((U64)((U64)PciCnfgHi << 32) + (PciCnfgLo & 0xFFFFFFF0));}
+        {PciCnfgU64_0 = ((u64)((u64)PciCnfgHi << 32) | 
+                         (u64)(PciCnfgLo & 0xFFFFFFF0));}
 
     if (rc == 0)
         {rc = pci_read_config_dword(pPcidev, PCI_BASE_ADDRESS_2, &PciCnfgLo);}
     if (rc == 0)    
         {rc = pci_read_config_dword(pPcidev, (PCI_BASE_ADDRESS_3), &PciCnfgHi);}
     if (rc == 0)
-        {PciCnfgU64_2 = ((U64)(((U64)PciCnfgHi << 32) + (PciCnfgLo & 0xFFFFFFF0)));}
+        {PciCnfgU64_2 = ((u64)(((u64)PciCnfgHi << 32) | 
+                         (u64)(PciCnfgLo & 0xFFFFFFF0)));}
 
     if (rc == 0)
         {rc = pci_read_config_dword(pPcidev, (PCI_BASE_ADDRESS_4), &PciCnfgLo);}
@@ -953,7 +956,8 @@ void maddev_read_bars_from_config(PMADDEVOBJ pmaddev,
         {rc = pci_read_config_dword(pPcidev, (PCI_BASE_ADDRESS_5), &PciCnfgHi);}
     if (rc == 0)
         {
-        PciCnfgU64_4 = ((U64)(((U64)PciCnfgHi << 32) + (PciCnfgLo & 0xFFFFFFF0)));
+        PciCnfgU64_4 = ((u64)(((u64)PciCnfgHi << 32) | 
+                        (u64)(PciCnfgLo & 0xFFFFFFF0)));
         maddev_storage_size = pci_resource_len(pPcidev, 4);
         maddev_data_sectors = maddev_storage_size / MAD_SECTOR_SIZE;
         g_gs = maddev_data_sectors;
@@ -964,14 +968,16 @@ void maddev_read_bars_from_config(PMADDEVOBJ pmaddev,
                (int)pmaddev->devnum, rc);}
     else
         {
-        ASSERT((int)(BaseAddr == PciCnfgU64_0));
-        ASSERT((int)(CachePA == PciCnfgU64_2));
+        ASSERT((int)((u64)BaseAddr == PciCnfgU64_0));
+        ASSERT((int)((u64)CachePA == PciCnfgU64_2));
+        ASSERT((int)((u64)DevStore == PciCnfgU64_4));
         }
 
-    PINFO("maddev_acquire_pci_resrcs:pci_read_config_dword(s)...\n dev#=%d PciCnfgU64_0=x%llX PciCnfgU64_2=x%llX PciCnfgU64_4=x%llX\n",
-          (int)pmaddev->devnum, PciCnfgU64_0, PciCnfgU64_2, PciCnfgU64_4);
-    PINFO("maddev_acquire_pci_resrcs:pci_read_config_dword(s)...dev#=%d datasize=%lld\n",
-          (int)pmaddev->devnum, maddev_storage_size);
+    PINFO("maddev_acquire_pci_resrcs:pci_read_config_dword(s)...\n \
+          dev#=%d PciCnfgU64_0=%llX PciCnfgU64_2=%llX PciCnfgU64_4=%llX datasize=%lld\n",
+          (int)pmaddev->devnum, PciCnfgU64_0, PciCnfgU64_2, PciCnfgU64_4, maddev_storage_size);
+    //PINFO("maddev_acquire_pci_resrcs:pci_read_config_dword(s)...dev#=%d datasize=%lld\n",
+    //      (int)pmaddev->devnum, maddev_storage_size);
 }
 
 int maddev_setup_irq_vectors(PMADDEVOBJ pmaddev, 
@@ -1217,13 +1223,13 @@ ssize_t maddev_xfer_sgdma_pages(PMADDEVOBJ pmaddev,
            (MAD_DMA_CNTL_INIT | MAD_DMA_CNTL_H2D_BIT) : MAD_DMA_CNTL_INIT;
     U32    CntlReg = MAD_CONTROL_CHAINED_DMA_BIT;
     long   iostat;
-    size_t iocount = 0;
+    ssize_t iocount = 0;
 
     ssize_t lrc;
     u32 sgl_num = 0;
     u32 sgelen = 0;
 
-    U32 flags1 = 0; 
+    ulong flags1 = 0; 
     U32 j;
 
     PINFO("maddev_xfer_sgdma_pages... dev#=%d BCDPP=%llx num_pgs=%ld sector=%ld pglist=%px wr=%d\n",
@@ -1374,7 +1380,11 @@ ssize_t maddev_xfer_pages_direct(PMADDEVOBJ pmaddev, int num_pgs,
         iostat = maddev_wait_get_io_status(pmaddev, &pmaddev->read_q, 
                                            &pmaddev->read_f,
                                            &pmaddev->devlock);
-        if (iostat >= 0)
+        //If we have an error from the device - that's what we return
+        //The specific i/o queue should already be reset in maddev_wait_get_io_status above
+        if (iostat < 0)
+            {iocount = iostat;}                
+        else
             {
             iocount = 
             maddev_get_io_count((U32)iostat, MAD_STATUS_READ_COUNT_MASK,
@@ -1382,11 +1392,6 @@ ssize_t maddev_xfer_pages_direct(PMADDEVOBJ pmaddev, int num_pgs,
             maddev_set_dirty_pages(page_list, num_pgs);
             }
         }
-
-    //If we have an error from the device - that's what we return
-    //The specific i/o queue should already be reset in maddev_wait_get_io_status above
-    if (iostat < 0)
-        {iocount = iostat;}
 
     //Set the specific i/o queue to ready
     if (bH2D) 
@@ -1481,7 +1486,7 @@ void maddevc_program_stream_io(spinlock_t *splock, __iomem MADREGS *pmadregs,
                                phys_addr_t HostAddr, U32 offset, bool bH2D)
 {
 	U32 CntlReg = ControlReg;
-   	U32 flags1 = 0;
+   	ulong flags1 = 0;
     u32 devnum = 0; 
     
     ASSERT((int)(pmadregs != NULL));
@@ -1524,7 +1529,7 @@ void maddev_reset_io_registers(struct mad_dev_obj *pmaddev, spinlock_t *splock)
 
 	u32 Status;
     u32 IoTag = 0;
-   	U32 flags1 = 0;
+   	ulong flags1 = 0;
     u32 RStatus = 0, WStatus=0; //, WRStatus = 0;
     u32 hdevnum = ioread32(&pmadregs->Devnum);
 
@@ -1608,11 +1613,11 @@ bool BufrdOut = false;
             rc = -EPROTO;  //Device internal inconsistency
             break;
 
-        case MAD_STATUS_GENERAL_ERR_BIT: //The device indicates a general error
+        case MAD_STATUS_GENERAL_ERR_BIT: //general error
            	rc = -EIO;
            	break;
 
-        case MAD_STATUS_DEVICE_BUSY_BIT: //The device indicates a busy state
+        case MAD_STATUS_DEVICE_BUSY_BIT: //busy state
           	rc = -EBUSY;
            	break;
     
@@ -1620,7 +1625,7 @@ bool BufrdOut = false;
           	rc = -EBADRQC;
             break;
 
-        case MAD_STATUS_DEVICE_FAILURE_BIT: //The device indicates an internal failure
+        case MAD_STATUS_DEVICE_FAILURE_BIT: //internal failure
            	rc = -ENOTRECOVERABLE;
            	break;
 
@@ -1631,12 +1636,12 @@ bool BufrdOut = false;
           	rc = -ESHUTDOWN; 
             break;
 
-        case MAD_STATUS_OVER_UNDER_ERR_BIT: //The device indicates an overflow
+        case MAD_STATUS_OVER_UNDER_ERR_BIT: //overflow
             rc = -EFAULT;
             break;
 
-        case READ_WRITE_CACHE_EMPTY_MASK: 
-            rc = (CacheXfer) ? -ENODATA :  -EFAULT; 
+        case RW_CACHE_EMPTY_OU_MASK: //overflow-underflow w both cache_empty bits
+            rc = (CacheXfer) ? -ENODATA : -EFAULT; 
             break;
 
         case READ_CACHE_EMPTY_MASK: 
@@ -1674,9 +1679,8 @@ bool BufrdOut = false;
             break;
 
         default:
-          	PWARN("maddev_status_to_errno: undefined device error!... dev#=%d IntID=x%X Control=x%X, Status=x%X\n",
-   	              devnum, (unsigned int)IntID, (unsigned int)Control, 
-   	              (unsigned int)Status);
+          	PWARN( \
+            "maddev_status_to_errno: undefined status!... dev#=%d\n", devnum);
    	        rc = -EPROTO; 
          }
 
@@ -1698,20 +1702,21 @@ Stat2ErrnoExit:;
 
 //This function waits for the DPC to signal/post the event (wakeup the i/o queue)
 //and then retrieves the status register 
-U32 maddev_wait_get_io_status(PMADDEVOBJ pmdo, wait_queue_head_t* io_q,
-                              U32* io_f, spinlock_t* plock)
+s32 maddev_wait_get_io_status(PMADDEVOBJ pmdo, wait_queue_head_t* io_q,
+                              s32* io_f, spinlock_t* plock)
 {
     PMADDEVOBJ pmaddev = pmdo;
     PMADREGS   pIsrState  = (PMADREGS)&pmaddev->IntRegState;
-    U32 iostat = 0;
-    int rc = 0;
+    s32 iostat = 0;
+    s32 rc = 0;
     
     //PINFO("maddev_wait_get_io_status() entry... dev#=%u\n", pmaddev->devnum);
  
     //Wait for the i/o-completion event signalled by the DPC
-    //wait_event(*io_q, (*io_f != eIoPending));
-    rc = wait_event_interruptible_timeout(*io_q, (*io_f != eIoPending), 
-                                          msecs_to_jiffies(MAD_IO_TIMEOUT));
+    rc = 
+    wait_event_interruptible_timeout(*io_q, 
+                                     (smp_load_acquire(io_f) != eIoPending),
+                                     msecs_to_jiffies(MAD_IO_TIMEOUT));
     if (rc == 0) //Timeout
        {
        PWARN("mmaddev_wait_get_io_status()... dev#=%u I/O timeout\n", 
@@ -1719,9 +1724,16 @@ U32 maddev_wait_get_io_status(PMADDEVOBJ pmdo, wait_queue_head_t* io_q,
        return -ETIMEDOUT;
        }     
 
+    if (rc < 0) // Interrupted by a signal
+        {
+        PWARN("maddev_wait_get_io_status... dev#=%u wait interrupted rc=%ld\n",
+              pmaddev->devnum, rc);
+        return rc;
+        }
+
     //Do we have a completed i/o or an error condition ?
     if (*io_f != eIoCmplt)
-        {iostat = *io_f;} //Should be negative
+        {iostat = READ_ONCE(*io_f);} //Should be negative
     else
         {
         //Process the i/o completion

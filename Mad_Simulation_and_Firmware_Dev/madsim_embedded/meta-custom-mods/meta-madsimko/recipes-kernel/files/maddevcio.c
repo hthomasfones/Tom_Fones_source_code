@@ -50,7 +50,7 @@ ssize_t maddevc_read_bufrd(struct file *fp, char __user *usrbufr,
 	U32      CountBits = 0;
 	ssize_t  rdcount = 0;
 	size_t   remains = 0;
-	U32      rc = 0;
+	s32      rc = 0;
 
     PINFO("maddevc_read_bufrd... dev#=%d fp=%p count=%u\n",
 		  (int)pmaddev->devnum, fp, (uint32_t)count);
@@ -201,7 +201,7 @@ ssize_t maddevc_write_bufrd(struct file *fp, const char __user *usrbufr,
 	U32      CountBits  = 0;
 	size_t   wrcount;
 	ssize_t  remains = 0;
-    int      rc;
+    s32      rc;
 
     PINFO("maddevc_write_bufrd... dev#=%d fp=%p count=%ld\n",
 		  (int)pmaddev->devnum, fp, count);
@@ -356,7 +356,7 @@ irqreturn_t maddevc_isr_worker_fn(int irq, void* dev_id, int msinum)
 {
     PMADDEVOBJ pmaddev = dev_id;
 	__iomem MADREGS *pmadregs;
-	U32 flags1 = 0;
+	ulong flags1 = 0;
 	//u32 IntID = 0;
     //u32 Control = 0;
     u32 devnum = 0;

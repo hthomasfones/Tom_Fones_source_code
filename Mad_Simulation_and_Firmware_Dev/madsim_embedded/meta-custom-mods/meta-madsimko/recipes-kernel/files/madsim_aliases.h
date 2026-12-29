@@ -131,13 +131,13 @@ extern int    pcisim_read_config_word(const struct pci_dev *dev, int where, U16 
 extern int    pcisim_read_config_dword(const struct pci_dev *dev, int where, uint32_t* val);
 extern int    pcisim_request_region(const struct pci_dev *dev, int bar, char* resname);
 extern void   pcisim_release_region(const struct pci_dev *dev, int bar);
-extern U32    pcisim_resource_start(const struct pci_dev *dev, int bar);
-extern U32    pcisim_resource_end(const struct pci_dev *dev, int bar);
-extern U32    pcisim_resource_len(const struct pci_dev *dev, int bar);
+extern resource_size_t pcisim_resource_start(const struct pci_dev *dev, int bar);
+extern resource_size_t pcisim_resource_end(const struct pci_dev *dev, int bar);
+extern resource_size_t pcisim_resource_len(const struct pci_dev *dev, int bar);
 extern U32    pcisim_resource_flags(const struct pci_dev *dev, int bar);
 extern int  __must_check sim_request_irq(unsigned int irq, 
                               /*irqreturn_t (*isrfunxn)()*/ void* isrfunxn,
-                              U32 flags, const char* dev_name, void* dev_id);
+                              ulong flags, const char* dev_name, void* dev_id);
 
 #if LINUX_VERSION_CODE <= KERNEL_VERSION(5,15,999)
 extern int    sim_free_irq(unsigned int irq, void* dev_id);

@@ -27,7 +27,7 @@
 /* HTF Consulting takes no responsibility for errors or fitness of use         */
 /*                                                                             */
 /*                                                                             */
-/* $Id: madfefs.h, v 1.0 2021/01/01 00:00:00 htf $                             */
+/* $Id: madfefs.h, v 1.0 2027/01/01 00:00:00 htf $                             */
 /*                                                                             */
 /*******************************************************************************/
 
@@ -93,10 +93,10 @@ typedef unsigned long long u64;
 // 
 typedef u8 U8;
 typedef u16 U16;
-//typedef u32 U32;
+typedef u32 U32;
 typedef u64 U64;
 typedef unsigned long ulong;
-typedef ulong U32;
+//typedef ulong u32;
 typedef uint32_t ULONG;
 typedef U64 ULONG64;
 
@@ -306,8 +306,9 @@ static inline bool kaddr_readable(const void *addr, size_t len)
 #define MAD_MAX_DEVICES             9  // 1..9 = SerialNo: (One-digit name suffix may need enhancement)
 #define MADDEV_TOTL_CM_RESOURCES    4  // Device registers memory(IoPort), Int Parms, PIO read memory, PIO write memory  
 
-#define LINUX_LOGICAL_SECTOR_SIZE   512
 //* Device Memory extents & configuration 
+//
+#define LINUX_LOGICAL_SECTOR_SIZE   512
 #ifdef SECTOR_SHIFT //Linux block-dev defined                
        #define MAD_SECTOR_SHIFT     SECTOR_SHIFT
 #else
@@ -318,6 +319,7 @@ static inline bool kaddr_readable(const void *addr, size_t len)
 #define MAD_SECTORS_PER_PAGE         (LINUX_PAGE_SIZE / MAD_SECTOR_SIZE)
 
 //These order constants are powers of two number of pages allocated by the simulator
+#define MAD_PAGE_ORDER_KMALLOC_1MB   8 
 #define MAD_PAGE_ORDER_KMALLOC_BYTES 9  //kmalloc limit 2MB ( 2^9)
 #define MAD_PAGE_ORDER_ALLOC_PAGES   (MAD_PAGE_ORDER_KMALLOC_BYTES+1) //alloc_pages limit 4MB  
                                          
@@ -327,7 +329,7 @@ static inline bool kaddr_readable(const void *addr, size_t len)
 #define MAD_PAGE_ORDER_DTB_ALLOC_PRIV  (MAD_PAGE_ORDER_DTB_ALLOC_SHARED+1) //CMA of Device-Tree reserved memory 32MB
 
 //Rebuild EVERYTHING when changing this parameter... the test apps must mmap & munmap properly
-#define MAD_PAGE_ORDER_XALLOC        MAD_PAGE_ORDER_CMA_ALLOC
+#define MAD_PAGE_ORDER_XALLOC        MAD_PAGE_ORDER_KMALLOC_1MB //MAD_PAGE_ORDER_CMA_ALLOC
 
 //Real device barx sizes
 #define MAD_BAR0_APERTURE_SIZE       0x4000 //(PAGE_SIZE * 4) 16KB to match the vivado implementation
@@ -442,7 +444,7 @@ typedef struct _MADREGS
     ULONG    PowerState;
     ULONG    Devnum;
 
-// Here we have 64-bit alignment because we have an even # of 32-bit regs above (12)
+// Here we have 64-bit alignment because we have an even # of 32-bit regs above (14)
 // (Assuming pagesize(+) alignment of the whole memory allocation)
 //  
 // This aggregate of registers must match the chain element above so that we can do
@@ -563,7 +565,7 @@ typedef struct _MADREGS
 #define WRITE_CACHE_EMPTY_MASK (~MAD_STATUS_READ_CACHE_EMPTY_BIT & \
         (MAD_STATUS_OVER_UNDER_ERR_BIT | MAD_STATUS_WRITE_CACHE_EMPTY_BIT))   
 
-#define READ_WRITE_CACHE_EMPTY_MASK \
+#define RW_CACHE_EMPTY_OU_MASK \
         (MAD_STATUS_OVER_UNDER_ERR_BIT | MAD_STATUS_CACHE_INIT_MASK)           
 
 //#define MAD_STATUS_TIMEOUT_ERROR_BIT     0x00000800  //Status ... not visible in the UI

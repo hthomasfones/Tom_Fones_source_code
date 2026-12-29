@@ -42,16 +42,16 @@
 #endif
 struct _MADCTLPARMS
 {
-	U32         Parm;
-	U32         Val;
+	uint32_t     Parm;
+	uint32_t     Val;
 	uint32_t    MadRegs[NUM_BASE_MADREGS];
 };
 typedef struct _MADCTLPARMS  MADCTLPARMS, *PMADCTLPARMS;
 
  struct _CACHE_TRANSFER
 {
-	U32         length;
-    u8          databufr[MAD_CACHE_SIZE_BYTES];
+	uint32_t    length;
+        u8          databufr[MAD_CACHE_SIZE_BYTES];
 };
 typedef struct _CACHE_TRANSFER CACHE_TRANSFER, *PCACHE_TRANSFER;
 

@@ -599,7 +599,7 @@ int pcisim_read_config_byte(const struct pci_dev* pPcidev, int where, u8 *val)
 	    *val = pPciConfig[where];
         }
 
-	PINFO("pcisim_read_config_byte... dev#=%d mbobj=%px pcidev=%px val=%d rc=%d\n",
+	PINFO("pcisim_read_config_byte... dev#=%d mbobj=%px pcidev=%px val=x%d rc=%d\n",
 		   (int)mbobj->devnum, mbobj, &mbobj->pcidev, *val, rc);
 
     return rc;
@@ -649,12 +649,12 @@ int pcisim_read_config_dword(const struct pci_dev *pPcidev,
 
     if (rc == 0)
         {       
-	    pPciConfig = mbobj->PciConfig;
-        pPciCnfg32 = (uint32_t *)&(pPciConfig[offset]);
-	    *val = *pPciCnfg32;
+	    pPciConfig = (u8 *)&mbobj->PciConfig;
+        //pPciCnfg32 = (uint32_t *)&(pPciConfig[offset]);
+	    *val = get_unaligned_le32((u32 *)&pPciConfig[offset]);
         }
 
-	PINFO("pcisim_read_config_dword... dev#=%d mbobj=%px pcidev=%px offset=%d val=%d rc=%d\n",
+	PINFO("pcisim_read_config_dword... dev#=%d mbobj=%px pcidev=%px offset=%d val=%08x rc=%d\n",
 		  (int)mbobj->devnum, mbobj, &mbobj->pcidev, offset, *val, rc);
 
     return rc;
@@ -703,11 +703,11 @@ EXPORT_SYMBOL_GPL(pcisim_request_region);
 EXPORT_SYMBOL_GPL(pcisim_release_region);  
 
 //This function implements a simulation of the equivalent pci function
-phys_addr_t pcisim_resource_start(const struct pci_dev *pdev, int bar);
-phys_addr_t pcisim_resource_start(const struct pci_dev *pdev, int bar)
+resource_size_t pcisim_resource_start(const struct pci_dev *pdev, int bar);
+resource_size_t pcisim_resource_start(const struct pci_dev *pdev, int bar)
 {
     PMADBUSOBJ pmadbusobj = container_of(pdev, MADBUSOBJ, pcidev);
-    phys_addr_t BarAddr = (U64)0;
+    resource_size_t BarAddr = (U64)0;
 
     if (pmadbusobj->pci_devid == 0)
         {BarAddr = (0LL)-1;}
@@ -722,11 +722,11 @@ phys_addr_t pcisim_resource_start(const struct pci_dev *pdev, int bar)
 EXPORT_SYMBOL_GPL(pcisim_resource_start);  
 
 //This function implements a simulation of the equivalent pci function
-U64 pcisim_resource_end(const struct pci_dev *pdev, int bar);
-U64 pcisim_resource_end(const struct pci_dev *pdev, int bar)
+resource_size_t pcisim_resource_end(const struct pci_dev *pdev, int bar);
+resource_size_t pcisim_resource_end(const struct pci_dev *pdev, int bar)
 {
     PMADBUSOBJ pmadbusobj = container_of(pdev, MADBUSOBJ, pcidev);
-    U64 RegnEnd = 0;
+    resource_size_t RegnEnd = 0;
 
     if (pmadbusobj->pci_devid == 0)
         {return -ENODEV;}
@@ -741,8 +741,8 @@ U64 pcisim_resource_end(const struct pci_dev *pdev, int bar)
 EXPORT_SYMBOL_GPL(pcisim_resource_end);  
 
 //This function implements a simulation of the equivalent pci function
-U32 pcisim_resource_len(const struct pci_dev *pdev, int bar);
-U32 pcisim_resource_len(const struct pci_dev *pdev, int bar)
+resource_size_t pcisim_resource_len(const struct pci_dev *pdev, int bar);
+resource_size_t pcisim_resource_len(const struct pci_dev *pdev, int bar)
 {
     PMADBUSOBJ pmadbusobj = container_of(pdev, MADBUSOBJ, pcidev);
     if (pmadbusobj->pci_devid == 0)

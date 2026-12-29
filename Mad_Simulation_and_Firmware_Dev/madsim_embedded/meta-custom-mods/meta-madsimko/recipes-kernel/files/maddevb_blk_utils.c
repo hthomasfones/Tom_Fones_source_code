@@ -456,7 +456,7 @@ void maddevb_end_cmd(struct maddevb_cmd *cmd)
 	struct request* req = cmd->req;
 	blk_status_t cmderr = cmd->error;
 	ssize_t iosize = cmd->iosize;
-	size_t req_size = blk_rq_bytes(cmd->req);
+	size_t req_size = (cmd->req != NULL) ? blk_rq_bytes(cmd->req) : 0;;
 	//(blk_rq_sectors(req) * LINUX_LOGICAL_SECTOR_SIZE);
 	struct maddevb_queue *pmdbq = cmd->pmdbq;
 	struct mad_dev_obj *pmaddev = 
@@ -472,12 +472,14 @@ void maddevb_end_cmd(struct maddevb_cmd *cmd)
 			         cmd->sglist, cmd->dma_size, cmd->dmadir);
 		cmd->sglist = NULL;
 		}
-	
-	if (cmd->req != NULL)	
+
+	maddevb_free_cmd(pmaddev, cmd);
+	if (req != NULL)	
     	{
-        blk_mq_end_request(req, cmd->error);
-		cmd->req = POISON_VIRT_ADDR;
-		ASSERT((int)(iosize == req_size));
+        blk_mq_end_request(req, cmderr);
+		//cmd->req = POISON_VIRT_ADDR;
+		if (cmderr == BLK_STS_OK)
+		    {ASSERT((int)(iosize == req_size));}
 		//if (iosize != req_size)
         //    {PWARN("maddevb_end_cmd... dev#=%d iosize(%lu) != req_size(%lu) *!*\n",
         //          (int)pmaddev->devnum, (ulong)iosize, (ulong)req_size);}
@@ -485,8 +487,6 @@ void maddevb_end_cmd(struct maddevb_cmd *cmd)
 
 	PINFO("maddevb_end_cmd... dev#=%d cmd=%px req=%px iosize=%lu err=%d\n\n",
           (int)pmaddev->devnum, cmd, req, iosize, cmderr);
-	
-	maddevb_free_cmd(pmaddev, cmd);
 }
 
 static struct maddevb_page *maddevb_alloc_page(gfp_t gfp_flags)
@@ -1138,6 +1138,9 @@ int maddevb_process_io_request(PMADDEVOBJ pmaddev, struct maddevb_cmd *cmd,
 		  tsector, (uint32_t)nr_sectors, (uint32_t)num_psegs);
 
     sg_init_table(cmd->sglist, num_psegs);
+
+    ASSERT((int)(blk_rq_nr_phys_segments(cmd->req) <= MAD_SGDMA_MAX_LIST_ENTRYS));
+    ASSERT((int)(blk_rq_sectors(cmd->req) <= MAD_SGDMA_MAX_SECTORS));
 	sgl_size = blk_rq_map_sg(cmd->req->q, cmd->req, cmd->sglist);
     if ((sgl_size < 1) || (sgl_size > num_psegs))
         {
@@ -1528,7 +1531,11 @@ void maddevb_cleanup_queues(struct maddev_blk_io *pmdblkio)
 		  pmdblkio->nr_queues);
 
 	if (pmdblkio->queues != NULL)
-		{kfree(pmdblkio->queues);}
+		{
+		kfree(pmdblkio->queues);
+		pmdblkio->queues = NULL;
+        pmdblkio->nr_queues = 0;
+		}
 }
 
 void maddevb_delete_blockdev(struct maddev_blk_dev *pmdblkdev)
@@ -1687,10 +1694,16 @@ int maddevb_gendisk_add(struct maddev_blk_dev *pmdblkdev)
 
 	gdisk = maddevb_blk_mq_alloc_disk(pmdblkio->tag_set, &qlimits, pmdblkdev);
 	if (gdisk == NULL)
+	    {rc = -ENOMEM;}
+
+	if (IS_ERR(gdisk))
         {
-		rc = -ENOMEM;
-        goto gendisk_reg_out;
-        }
+		rc = PTR_ERR(gdisk);
+		gdisk = NULL;
+		}
+	
+	if (rc != 0)
+        {goto gendisk_reg_out;}
 		
 	pmdblkio->reqQ = gdisk->queue;
 	ASSERT((int)(pmdblkio->reqQ->queuedata == pmdblkdev));
@@ -1755,7 +1768,7 @@ static int maddevb_add_blockdev(struct maddev_blk_dev *pmdblkdev)
 	if (!pmdblkio)
         {
 		rc = -ENOMEM;
-		goto out;
+        goto out;
 	    }
 
     pmdblkio->pmdblkdev = pmdblkdev;
@@ -1766,7 +1779,7 @@ static int maddevb_add_blockdev(struct maddev_blk_dev *pmdblkdev)
     if (pmaddev->sglist == NULL) 
 	   {
 	   rc = -ENOMEM;
-	   goto out;
+	   goto out_cleanup_sglist;
 	   }
 
 	spin_lock_init(&pmdblkio->lock);
@@ -1775,7 +1788,7 @@ static int maddevb_add_blockdev(struct maddev_blk_dev *pmdblkdev)
         {
         case MADDEVB_Q_RQ:
         case MADDEVB_Q_MQ:
-            if (shared_tags)
+            if (g_shared_tags)
                 {
                 pmdblkio->tag_set = &tag_set;
                 rc = 0;
@@ -1790,8 +1803,11 @@ static int maddevb_add_blockdev(struct maddev_blk_dev *pmdblkdev)
                 goto out_cleanup_queues;
 
             if (!maddevb_setup_fault())
-                goto out_cleanup_queues;
-
+			    {
+				rc = -ENOTSUPP;
+				goto out_cleanup_queues;
+			    }
+            
             pmdblkio->tag_set->timeout = 3 * HZ;
 			#if (LINUX_VERSION_CODE >= KERNEL_VERSION(6,12,0))
                  pmdblkio->reqQ = NULL; //Until blk_mq_alloc_disk() creates the request queue later.
@@ -1827,9 +1843,13 @@ static int maddevb_add_blockdev(struct maddev_blk_dev *pmdblkdev)
             break;
 
         default:
+		    rc = -ENOTSUPP;
             PWARN("maddevb_add_blockdev... pmdblkdev#=%d unsupported Qmode=%d\n",
                   (int)pmaddev->devnum, pmdblkdev->queue_mode);
         }
+
+		if (rc != 0)
+            {goto out_cleanup_tags;}
 
 	if (pmdblkdev->mbps) 
         {
@@ -1896,8 +1916,15 @@ out_cleanup_tags:
 
 out_cleanup_queues:
 	maddevb_cleanup_queues(pmdblkio);
+	
+out_cleanup_sglist:
+    if (pmaddev->sglist != NULL)
+	    {
+		kfree(pmaddev->sglist);
+	    pmaddev->sglist = NULL;
+	    }
 
-//out_free_pmdblkio:
+out_free_pmdblkio:
 	kfree(pmdblkio);
 	pmdblkdev->pmdblkio = NULL;
 
@@ -1924,9 +1951,12 @@ int maddevb_create_blockdev(/*PMADDEVOBJ pmaddev*/void* pv)
 
 	if (rc != 0)
         {
-        PERR("maddevb_create/add_device... pmdblkdev#=%d rc=%d\n",
+	    if (pmaddev->pmdblkdev != NULL)
+            maddevb_free_blockdev(pmaddev->pmdblkdev);
+
+        pmaddev->pmdblkdev = NULL;
+		PERR("maddevb_create/add_device... pmdblkdev#=%d rc=%d\n",
              (int)pmaddev->devnum, rc);
-        maddevb_free_blockdev(pmaddev->pmdblkdev);
         }
 
     return rc;
@@ -2104,7 +2134,8 @@ void maddevb_init_request_queue(struct maddev_blk_io *pmdblkio)
     qlim->logical_block_size  = pmdblkdev->blocksize;
     qlim->physical_block_size = pmdblkdev->blocksize;
     qlim->max_hw_sectors      = MAD_SGDMA_MAX_SECTORS;
-    qlim->max_segments        = MAD_SGDMA_MAX_SECTORS;
+    qlim->max_segments        = MAD_SGDMA_MAX_LIST_ENTRYS;
+
     qlim->max_segment_size    = PAGE_SIZE;
     qlim->seg_boundary_mask   = PAGE_SIZE - 1;
     qlim->virt_boundary_mask  = PAGE_SIZE - 1;
@@ -2193,13 +2224,13 @@ int maddevb_alloc_init_tag_set(struct maddev_blk_io *pmdblkio,
 	//if (g_no_sched)
 	tgset->flags = (BLK_MQ_F_NO_SCHED | BLK_MQ_F_BLOCKING);
 	tgset->driver_data = pmdblkio->pmdblkdev;
-	//if (pmdblkio->pmdblkdev->blocking || g_blocking)
-	//    tgset->flags |= BLK_MQ_F_BLOCKING;
+	if (pmdblkio->pmdblkdev->blocking)
+	    tgset->flags |= BLK_MQ_F_BLOCKING;
     //tgset->flags |= BLK_MQ_F_SHOULD_MERGE;
 
 	rc = maddevb_setup_queues(pmdblkio);
 	if (rc == 0)
-	    {rc = blk_mq_alloc_tag_set(tgset);} //Invokes callback maddevb_init_hctx
+	    {rc = blk_mq_alloc_tag_set(tgset);} //Invokes callback during the subsequent disk/request-queue allocation.
 	
     PINFO("maddevb_alloc_init_tag_set... dev#=%u tagset=%px Qdepth=%d flags=x%X rc=%d\n",
           pmaddev->devnum, tgset, tgset->queue_depth, tgset->flags, rc);

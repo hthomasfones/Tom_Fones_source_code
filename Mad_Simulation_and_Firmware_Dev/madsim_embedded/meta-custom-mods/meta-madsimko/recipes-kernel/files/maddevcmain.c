@@ -356,7 +356,7 @@ long maddevc_ioctl(struct file *fp, unsigned int cmd, unsigned long arg)
 	int err = 0;
 	long retval = 0;
 	U32  remains = 0;
-    U32 flags1 = 0;
+    ulong flags1 = 0;
 
 	PINFO("maddevc_ioctl... dev#=%d fp=%px cmd=x%X arg=x%X\n",
 		  (int)pmaddev->devnum, (void *)fp, cmd, (int)arg);

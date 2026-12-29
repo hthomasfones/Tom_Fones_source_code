@@ -192,7 +192,7 @@ extern bool g_use_per_node_hctx;
 extern int  g_bs;
 extern bool g_zoned;
 extern unsigned long g_completion_nsec;
-extern bool shared_tags;
+extern bool g_shared_tags;
 
 enum
 {
@@ -555,7 +555,7 @@ int maddevb_ioctl(struct block_device* bdev, fmode_t mode,
 //Set the dma go bit so that the device executes the i/o 
 static inline void maddevb_init_io(struct mad_dev_obj *pmaddev)
 {
-	U32 flags = 0;
+	ulong flags = 0;
 	__iomem MADREGS *pmadregs = pmaddev->pDevBase;
 	maddev_acquire_lock_disable_ints(&pmaddev->devlock, &flags);
     U32 CntlReg = ioread32(&pmadregs->Control); 
@@ -582,6 +582,7 @@ maddevb_free_cmd(PMADDEVOBJ pmaddev, struct maddevb_cmd *cmd)
 
 	kmem_cache_free(pmaddev->pcmd_cache, cmd);
 	atomic_set(&pmaddev->batomic, 0);
+	atomic_set_release(&pmaddev->batomic, 0);
 	//blk_mq_start_hw_queue(hctx);
 }
 

@@ -41,7 +41,6 @@ struct _MADBUS_CTL_PARMS
 {
 	int      Parm;
 	int      Val;
-	//MADREGS  MadRegs;
 	ULONG     MadRegs[NUM_BASE_MADREGS];
 };
 typedef struct _MADBUS_CTL_PARMS MADBUSCTLPARMS, *PMADBUSCTLPARMS;
