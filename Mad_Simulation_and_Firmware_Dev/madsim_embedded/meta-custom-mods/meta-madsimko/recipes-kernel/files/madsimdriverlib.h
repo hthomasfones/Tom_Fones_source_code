@@ -50,7 +50,7 @@ void   madbus_init_pcidev(PMADBUSOBJ pmadbusobj, bool bMSI);
 extern int madbus_base_irq;
 extern int madbus_nbr_slots;
 extern PMADBUSOBJ madbus_objects;
-extern MADBUS_ALLOC_ORDER geAllocOrder;
+extern int geAllocOrder;
 char *Version;
 char madbus_id[];
 
@@ -639,7 +639,7 @@ int pcisim_read_config_dword(const struct pci_dev *pPcidev,
 	struct madbus_object *mbobj = 
     container_of(pPcidev, struct madbus_object, pcidev);
 	U8*        pPciConfig;
-    uint32_t*  pPciCnfg32;
+    //uint32_t*  pPciCnfg32;
 
 	if (mbobj == NULL)
 		{rc = -ENODEV;}
@@ -822,25 +822,45 @@ EXPORT_SYMBOL_GPL(sim_free_irq);
 void __iomem* pcisim_iomap(struct pci_dev *pdev, int bar, unsigned long size);
 void __iomem* pcisim_iomap(struct pci_dev *pdev, int bar, unsigned long size)
 {
-    int rc = 0;
-    __iomem U8 *pdevaddr = NULL;
     PMADBUSOBJ pmadbusobj = container_of(pdev, MADBUSOBJ, pcidev);
-    if (pmadbusobj->pci_devid == 0)
-        {rc = -ENODEV;}
+    int rc = 0;
+    __iomem U8 *pbaraddr = NULL;
 
-    if (rc == 0)
+    if (pmadbusobj->pci_devid == 0)
         {
-        if (geAllocOrder == eDtbPrivMem) //Reserved nomap memory in device-tree
-            {pdevaddr = devm_ioremap(&madbus_root, pmadbusobj->MadDevPA, size);}
-        else
-            {pdevaddr = (void __iomem *)phys_to_virt(pmadbusobj->MadDevPA);}
+        rc = -ENODEV;
+        goto iomap_exit;
         }
 
-    PINFO("pcisim_iomap... dev#=%d hDMA=%llx allocVA=%px devPA=%llX pdevaddr=%px size=%lu rc=%d\n",
-          (int)pmadbusobj->devnum, pmadbusobj->hDMA, pmadbusobj->pmadregs, 
-          pmadbusobj->MadDevPA, pdevaddr, size, rc);        
+    switch (bar)
+        {
+        case 0:
+            pbaraddr = (__iomem U8 *)pmadbusobj->pmadregs;
+            break;
 
-    return pdevaddr;
+        case 2:
+            pbaraddr = 
+            (__iomem U8 *)((u64)pmadbusobj->pmadregs + MAD_BAR0_APERTURE_SIZE);
+            break;
+
+        case 4:
+            pbaraddr = 
+            (__iomem U8 *)((u64)pmadbusobj->pmadregs + MAD_DEVICE_DATA_OFFSET);
+            break;  
+
+        default:
+            rc = -EINVAL;
+        }
+
+iomap_exit:;       
+    if (rc != 0) 
+        pbaraddr = IOMEM_ERR_PTR(rc);
+
+    PINFO("pcisim_iomap... dev#=%d hDMA=%llx allocVA=%px devPA=%llX bar=%d pbaraddr=%px size=%lu rc=%d\n",
+          (int)pmadbusobj->devnum, pmadbusobj->hDMA, pmadbusobj->pmadregs, 
+          pmadbusobj->MadDevPA, bar, pbaraddr, size, rc);        
+
+    return pbaraddr;
 }
 EXPORT_SYMBOL_GPL(pcisim_iomap);
 

@@ -31,46 +31,57 @@
                           
 #Set up script environment variables
 bdev=1  #we will load and exercise the block-mode device driver
-pcidev=8194 # x2001 block device; legacy int (non-msi)
-
-#source madenv.sh
+#pcidev=8194 # x2001 block device; legacy int (non-msi)
 pcidev=8194 # x2001 block device; legacy int (non-msi)
 #
 . ./madenv.sh || exit 1
 dx=$devnum
+allocorder=9
 mountpath="/mnt/maddisk$dx"
 partpath=$madblockdevpath$dx
 delay=3 
 
-pkill -f 'dmesg -wT'
+#pkill -f 'dmesg -wT'
+#dmesg -n 4
+pkill -x dmesg
+echo N > /sys/module/printk/parameters/ignore_loglevel
 dmesg -n 4
 clear
 
 printf "\n+++++++++++++++++++++++++++++ MadDiskTest +++++++++++++++++++++++++++++++++++++++++++++++++++ \n"
-#umount $mountpath -v
+
 if mountpoint -q "$mountpath"; then
     umount -v "$mountpath" || exit 2
 fi
 
 #Load the simulation & target drivers
 #source madinsmods.sh
-#sleep $delay
+#. ./madinsmods.sh || exit 3
+#insmod "$trgtdrvrpath"madbus.ko "madbus_alloc_order=$allocorder"
+insmod "${trgtdrvrpath}madbus.ko" "madbus_alloc_order=${allocorder}"
+insmod "$trgtdrvrpath"maddevb.ko
+if [ ! -d /sys/module/maddevb ]; then
+    echo "ERROR: One or both MAD drivers are not loaded!"
+    exit 3
+fi
+lsmod | grep mad
+sleep $delay
+
 ls -l /dev | grep "fd"
 #
 #cd $appbasepath"/scripts"
 #source madrawblk.sh
 sleep $delay
 
-cd $appbasepath || exit 3
+cd $appbasepath || exit 4
 #
 set -x
 (set +x ; printf "\nList all floppy disks\n")
 ls -l $partpath*
-#delay=1
     
 if [ ! -b "$partpath" ]; then
     echo "ERROR: Block device $partpath missing!"
-    exit 4
+    exit 5
 fi
 
 (set +x; echo  "===================== dd if=/dev/zero of=$partpath ..." > /dev/kmsg)
@@ -205,8 +216,8 @@ dd if=$partpath  of=$savefile bs=4096 status=progress ||exit 43
 sleep $delay
 #
 (set +x; echo  " ==================== rmmod(s) ..." > /dev/kmsg)
-#rmmod $madmodule || exit 44
-#rmmod $busmodule || exit 45
+rmmod $madmodule || exit 44
+rmmod $busmodule || exit 45
 #pkill -f 'dmesg -wT'
  
 lsmod | grep "mad"

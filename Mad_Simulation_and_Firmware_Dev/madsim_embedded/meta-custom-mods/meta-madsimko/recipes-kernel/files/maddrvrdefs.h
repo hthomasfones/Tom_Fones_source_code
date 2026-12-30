@@ -350,11 +350,11 @@ static inline __iomem u8*
 maddev_iomap(struct pci_dev *pcidev, int barnum, size_t mapsize, 
              phys_addr_t phys_addr)
 {
-#ifdef _MAD_SIMULATION_MODE_
-    return phys_to_virt(phys_addr);
-#else    
+//#ifdef _MAD_SIMULATION_MODE_
+//    return phys_to_virt(phys_addr);
+//#else    
     return pci_iomap(pcidev, barnum, mapsize);
-#endif    
+//#endif    
 }
 
 static inline void  

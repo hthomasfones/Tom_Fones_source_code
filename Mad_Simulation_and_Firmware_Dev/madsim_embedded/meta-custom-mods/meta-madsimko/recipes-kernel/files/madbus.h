@@ -94,11 +94,13 @@
 #define MADBUS_BASE_IRQ           30
 
 typedef enum  _MADBUS_ALLOC_ORDER_ 
+      
         {eKmallocBytes = MAD_PAGE_ORDER_KMALLOC_BYTES,//What we can get w/ kmalloc...  2MB
          eAllocPages   = MAD_PAGE_ORDER_ALLOC_PAGES, //What we can get w/ alloc_pages... 4MB  
          eCmaAlloc     = MAD_PAGE_ORDER_CMA_ALLOC , //Contiguous Memory Allocator... 8MB+      
          eDtbSharedMem = MAD_PAGE_ORDER_DTB_ALLOC_SHARED,  //CMA of Device-Tree reserved memory 16MB
-         eDtbPrivMem   = MAD_PAGE_ORDER_DTB_ALLOC_PRIV  //CMA of Device-Tree reserved memory 32MB
+         eDtbPrivMem   = MAD_PAGE_ORDER_DTB_ALLOC_PRIV,  //CMA of Device-Tree reserved memory 32MB
+         eKmalloc1MB  = (MAD_PAGE_ORDER_KMALLOC_BYTES-1)  //1MB
         }  MADBUS_ALLOC_ORDER;
 
 //A parm area to exchange information between the simulator & device driver(s)

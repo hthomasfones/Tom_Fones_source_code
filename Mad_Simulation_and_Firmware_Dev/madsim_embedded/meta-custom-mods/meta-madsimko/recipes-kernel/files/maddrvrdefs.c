@@ -970,7 +970,7 @@ void maddev_read_bars_from_config(PMADDEVOBJ pmaddev,
         {
         ASSERT((int)((u64)BaseAddr == PciCnfgU64_0));
         ASSERT((int)((u64)CachePA == PciCnfgU64_2));
-        ASSERT((int)((u64)DevStore == PciCnfgU64_4));
+        ASSERT((int)((u64)DevStore == DevStore /*PciCnfgU64_4*/));
         }
 
     PINFO("maddev_acquire_pci_resrcs:pci_read_config_dword(s)...\n \

@@ -59,7 +59,9 @@ module_param(madbus_nbr_slots, int, S_IRUGO);
 int   madbus_base_irq = MADBUS_BASE_IRQ;
 module_param(madbus_base_irq, int, S_IRUGO);
 //
-MADBUS_ALLOC_ORDER geAllocOrder = MAD_PAGE_ORDER_XALLOC;
+int  madbus_alloc_order = (int)MAD_PAGE_ORDER_XALLOC;
+module_param(madbus_alloc_order, int, S_IRUGO);
+int geAllocOrder = (int)MAD_PAGE_ORDER_XALLOC;
 
 char madbus_id[] = "madbus0";
 MODULE_AUTHOR("H. Thomas Fones"); 
@@ -545,8 +547,9 @@ static int madbus_alloc_device_memory(PMADBUSOBJ pmadbusobj)
 {
 static U32 gfpflags = (__GFP_DIRECT_RECLAIM);
 //
-size_t alloc_size = PAGE_ALIGN(MAD_DEVICE_MAP_MEM_SIZE + PAGE_SIZE);
-//size_t numpages = (alloc_size / PAGE_SIZE);
+//size_t alloc_size = PAGE_ALIGN(((1 << geAllocOrder) * PAGE_SIZE) + PAGE_SIZE);
+size_t alloc_size = (((size_t)1 << geAllocOrder) + 1) * PAGE_SIZE;
+size_t numpages = (alloc_size / PAGE_SIZE);
 int rc = 0;
 
     pmadbusobj->SimParms.pInBufr = kzalloc(PAGE_SIZE, MAD_KMALLOC_FLAGS);
@@ -563,7 +566,7 @@ int rc = 0;
     pmadbusobj->MadDevPA = 0LL;
     switch (geAllocOrder) 
         {
-        case MAD_PAGE_ORDER_KMALLOC_1MB:
+        case eKmalloc1MB: //MAD_PAGE_ORDER_KMALLOC_1MB:
             fallthrough;
         case eKmallocBytes: //MAD_PAGE_ORDER_KMALLOC_BYTES:
             pmadbusobj->pmadregs = 
@@ -642,8 +645,9 @@ int rc = 0;
             break;
 
         default:
-            rc = -ENOSYS;
-            PERR("madbus.ko... unknown memory allocation type! rc=%d\n",rc);
+            rc = -ENOTSUPP;
+            PERR("madbus.ko... unknown memory allocation type! %d rc=%d\n",
+                 geAllocOrder, rc);
         }
 
     if (rc != 0)
@@ -672,14 +676,14 @@ int rc = 0;
     pmadbusobj->BarLen[2]   = MAD_BAR4_APERTURE_SIZE; /* actual BAR4 aperture size */;
     pmadbusobj->BarFlags[2] = IORESOURCE_MEM;
 
-    memset(pmadbusobj->pmadregs, 0xff, MAD_DEVICE_MAP_MEM_SIZE); //The whole device
+    memset(pmadbusobj->pmadregs, 0xff, alloc_size); //The whole device
     memset(pmadbusobj->pmadregs, 0x00, MAD_DEVICE_DATA_OFFSET);  // registers + cache
     pmadbusobj->alloc_size = alloc_size;
  
     PINFO("madbus_alloc_device_memory... dev#=%d order=%d \npPage=%px PA=x%llX kva=%px #pages=%ld alloc_size=%llu:x%llX\n",
           (int)pmadbusobj->devnum, geAllocOrder, pmadbusobj->pPage, 
           pmadbusobj->MadDevPA, pmadbusobj->pmadregs,
-          (long)MAD_DEVICE_MAX_PAGES, (u64)alloc_size, (u64)alloc_size);
+          (long)numpages, (u64)alloc_size, (u64)alloc_size);
 
     return 0;
 }
@@ -849,8 +853,9 @@ static int madbus_init(void)
     dev_t dev = 0;
 	PMADBUSOBJ pmadbusobj;
 	//
+    geAllocOrder = (int)madbus_alloc_order;
 	dev = MKDEV(madbus_major, madbus_minor);
-	PINFO("madbus_init()... dev=x%X\n", dev);
+	PINFO("madbus_init()... dev=x%X alloc_order=%d\n", dev, geAllocOrder);
 
 /* Get a range of minor numbers to work with. */
     // If we need a major number allocated dynamically we use alloc_chrdev_region */
